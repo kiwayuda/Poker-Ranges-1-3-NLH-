@@ -98,6 +98,7 @@ node tests/explain-sets.js "$PWD/index.html"  # preflop explanations follow the 
 node tests/editor.js "$PWD/index.html"       # chart editor
 node tests/reset-saved.js "$PWD/index.html"    # Reset goes back to the imported/created version of a set
 node tests/tap-again.js "$PWD/index.html"    # tap the right answer again to continue (postflop)
+node tests/logic-audit.js "$PWD/index.html"  # hand reading, decisions, and the mix of spots and answers
 node tests/hand-mode.js "$PWD/index.html"    # hand type drill
 node tests/outs-mode.js "$PWD/index.html" /tmp && node tests/outs-engine.js "$PWD/index.html"
 node tests/board-reading.js "$PWD/index.html"

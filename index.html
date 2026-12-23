@@ -1061,10 +1061,29 @@ function buildPool(){
   return pool;
 }
 function pickWeighted(w){ let x=Math.random(), t=0; for(const [v,p] of w){ t+=p; if(x<t) return v; } return w[w.length-1][0]; }
-const CROWD_LIMPERS=[[1,.15],[2,.25],[3,.25],[4,.2],[5,.15]], CROWD_CALLERS=[[1,.25],[2,.3],[3,.25],[4,.2]];
+const CROWD_LIMPERS=[[1,.1],[2,.25],[3,.3],[4,.2],[5,.15]], CROWD_CALLERS=[[1,.2],[2,.32],[3,.28],[4,.2]];
+/* How often each kind of spot is dealt. Facing a 4-bet is rare live and nearly always the same answer, so it is a small share. */
+const TYPE_W={limp:26,squeeze:26,raise:17,rfi:15,vs3bet:11,sblimp:3,vs4bet:2}, TYPE_W_QUIET={limp:18,squeeze:16,raise:22,rfi:22,vs3bet:15,sblimp:4,vs4bet:3};
+function pickBase(pool){
+  const W=settings.crowd?TYPE_W:TYPE_W_QUIET, types=[...new Set(pool.map(x=>x.type))], tot=types.reduce((a,t)=>a+W[t],0);
+  const type=pickWeighted(types.map(t=>[t,W[t]/tot])), seats=pool.filter(x=>x.type===type);
+  if(type!=='limp'&&type!=='squeeze') return pick(seats);
+  const wt=seats.map(x=>POS.indexOf(x.hero)), sum=wt.reduce((a,b)=>a+b,0);      // later seats see more limpers and callers
+  return pickWeighted(seats.map((x,i)=>[x,wt[i]/sum]));
+}
+/* With "Focus on close decisions" on, aim for a mix of answers instead of mostly folds, and deal the no-brainers rarely. */
+const NO_BRAINER=['AA','KK'];
+function closeHand(g,draw){
+  const act=c=>(c==='R'||c==='B')?'R':c==='G'?'G':'F', want=pickWeighted([['F',.38],['G',.32],['R',.30]]); let last=null;
+  for(let t=0;t<120;t++){ const h=draw(); if(!h) return null; const c=g[idxOf(h)];
+    if(NO_BRAINER.includes(h)&&Math.random()<.85) continue;
+    if(isObviousFold(g,h)) continue; if(isInterior(g,h)&&Math.random()<.7) continue;
+    last=h; if(act(c)===want||t>80) return h; }
+  return last||draw();
+}
 function newScenario(){
   const pool=buildPool(); if(!pool.length) return null;
-  const base=pick(pool), hero=base.hero, hi=POS.indexOf(hero), type=base.type;
+  const base=pickBase(pool), hero=base.hero, hi=POS.indexOf(hero), type=base.type;
   const sc={type,hero,steps:[]};
   const fold=p=>sc.steps.push({p,a:'fold'});
   if(type==='rfi'){ POS.slice(0,hi).forEach(fold); sc.key='RFI:'+hero; }
@@ -1096,8 +1115,7 @@ function newScenario(){
     void vi;
   }
   if(type==='squeeze'){
-    const before=POS.slice(0,hi), oi=rnd(before.length-1), op=before[oi], after=before.slice(oi+1);
-    const nc=Math.min(after.length, settings.crowd?pickWeighted(CROWD_CALLERS):(Math.random()<.65?1:2)), cl=after.slice().sort(()=>Math.random()-.5).slice(0,nc);
+    const before=POS.slice(0,hi), nc=Math.min(before.length-1, settings.crowd?pickWeighted(CROWD_CALLERS):(Math.random()<.65?1:2)), oi=rnd(before.length-nc), op=before[oi], after=before.slice(oi+1), cl=after.slice().sort(()=>Math.random()-.5).slice(0,nc);
     sc.opener=op; sc.open=(settings.crowd&&Math.random()<.4)?10:STD.open; sc.callers=POS.filter(p=>cl.includes(p));
     before.forEach(p=> p===op? sc.steps.push({p,a:'raise',to:sc.open}) : cl.includes(p)? sc.steps.push({p,a:'call',to:sc.open}) : fold(p));
     sc.key=findKey('SQZ',hero,op);
@@ -1112,7 +1130,7 @@ function newScenario(){
     POS.slice(hi+1).forEach(fold);
     sc.steps.push({p:op,a:'4bet',to:sc.fourbet});
     sc.key='V4B:'+(ip?'IP':'OOP');
-    sc.preset=handFromSet(chart(sc.vsKey),'RB');
+    const g3=chart(sc.vsKey), draw=()=>handFromSet(g3,'RB'); sc.preset=settings.focus?closeHand(chart(sc.key),draw):draw();
     if(!sc.preset) return null;
   }
   if(type==='sblimp'){
@@ -1125,8 +1143,8 @@ function newScenario(){
   const g=chart(sc.key);
   let hand;
   if(sc.preset) hand=sc.preset;
-  else if(type==='vs3bet'||type==='sblimp'){ hand=handFromSet(chart('RFI:'+hero), type==='sblimp'?'G':'RB'); if(!hand) return null; }
-  else { hand=randomHand(); let t=0; while(settings.focus && t<60 && (isObviousFold(g,hand) || (isInterior(g,hand) && Math.random()<0.55))){ hand=randomHand(); t++; } }
+  else if(type==='vs3bet'||type==='sblimp'){ const go=chart('RFI:'+hero), draw=()=>handFromSet(go, type==='sblimp'?'G':'RB'); hand=settings.focus?closeHand(g,draw):draw(); if(!hand) return null; }
+  else hand=settings.focus?closeHand(g,randomHand):randomHand();
   sc.hand=hand; sc.cards=cardsFor(hand);
   // money
   const c={SB:1,BB:3}; let max=3;
@@ -1383,9 +1401,19 @@ function explain(sc, choice){
   }
   if(sc.type==='squeeze'){ const n=sc.callers.length;
     if(sc.open<STD.open) why+=` The open is only $${sc.open}, a bit smaller than the $${STD.open} these charts are built for, so a borderline hand can continue a little more often. Squeeze and call sizes below are scaled to the real open.`;
-    if(n>=3) why+=` With ${n} callers the pot is already big and multiway. Don't turn marginal hands into bluffs; value hands should still raise big, and speculative hands (pairs, suited hands) are happy to just call.`; }
-  if(sc.type==='limp'){ const n=sc.limpers.length; if(n>=4) why+=` With ${n} limpers, raise bigger ($5 more per limper) and expect two or three calls: only raise hands that play well in a multiway pot and are ahead of limping ranges.`; }
+    if(n>=3) why+= want==='R' ? ` With ${n} callers someone usually comes along, so raise big and only with hands that are happy to be called.`
+                : want==='G' ? ` With ${n} callers you are getting a great price, and there are more players to pay you off when you make a big hand.`
+                : ` With ${n} callers one pair rarely wins, so don't let the good price talk you into a hand that mostly makes one pair.`; }
+  if(sc.type==='limp'){ const n=sc.limpers.length;
+    if(n>=3) why+= want==='R' ? ` With ${n} limpers, raise bigger ($5 more for each one) and still expect a caller or two.`
+                : want==='G' ? (hero==='BB'?'':` With ${n} limpers in, you want hands that can make a set, a straight or a flush, not one pair.`)
+                : ` With ${n} limpers in, one pair rarely wins at showdown.`; }
   paras.push({tag:customCell?'Your set says':'What the range says',html:why});
+  if(sc.toCall>0&&sc.pot&&sc.contrib&&['raise','squeeze','vs3bet','vs4bet'].includes(sc.type)){
+    const c=sc.toCall, need=Math.round(c/(sc.pot+c)*100), behind=STACK-(sc.contrib[hero]||0)-c, spr=behind/(sc.pot+c);
+    let t=`You call $${c} to win $${sc.pot}, so you need about <strong>${need}%</strong> of the pot on average. That leaves $${behind} behind, ${spr<1?'less than one pot':spr.toFixed(1)+' times the pot'}.`;
+    if(h.length===2&&RANKS.indexOf(h[0])>=5){ const x=behind/c; t+=` You flop a set about 1 time in 8.5, and set mining wants around 15 times the call behind. Here it is ${x<1?'less than 1':Math.floor(x)} times, so ${x>=15?'the set alone can justify calling if someone will pay you off':'the pair has to be good unimproved some of the time too'}.`; }
+    paras.push({tag:'The price',html:t}); }
   // when you changed this chart, show how your range for the whole spot differs from the Original
   if(custom[sc.key]){
     const ga=chart(sc.key), gb=base()[sc.key];
@@ -1851,7 +1879,7 @@ function renderStats(){
   const qrow=Object.keys(QT).filter(k=>QT[k][0]).map(k=>`<tr><td>${OQ[k]||k}</td><td class="num">${QT[k][0]}</td><td class="num">${(QT[k][1]/QT[k][0]/1000).toFixed(1)}s</td><td></td><td></td></tr>`).join('');
   document.getElementById('t-oopt').innerHTML = trow||qrow ? `<tr><th>Decision speed</th><th style="text-align:right">Hands</th><th style="text-align:right">Average</th><th style="text-align:right">Last 10</th><th style="text-align:right">Best</th></tr>${trow}${qrow?`<tr><th>Per question</th><th style="text-align:right">Answers</th><th style="text-align:right">Average</th><th></th><th></th></tr>${qrow}`:''}` : `<tr><td class="empty">Play a few postflop hands to see your speed.</td></tr>`;
   document.getElementById('t-cat').innerHTML=rowsPct(stats.oop.cats||{},OOP_CATS,Object.fromEntries(OOP_CATS.map(k=>[k,oop.CATS[k].name])),'Hand type');
-  document.getElementById('t-oop').innerHTML=rowsPct(oq,['hflop','hstab','hturn','hhand','houts','hcat','outsN','outsP','wet','dyn','stab','spr','cat','act','size','btype','tcat','fsize','lead','tact'],Object.assign({hflop:'Hands: flop decision',hstab:'Hands: facing a stab',hturn:'Hands: turn',hhand:'Hands: hand-type drill',houts:'Hands: outs drill',hcat:'Hand type (flop drill)',outsN:'Outs: how many',outsP:'Outs: chance to hit'},OQ),'Skill');
+  document.getElementById('t-oop').innerHTML=rowsPct(oq,['hflop','hstab','hturn','hhand','houts','hcat','hdraw','outsN','outsP','wet','dyn','stab','spr','cat','act','size','btype','tcat','fsize','lead','tact'],Object.assign({hflop:'Hands: flop decision',hstab:'Hands: facing a stab',hturn:'Hands: turn',hhand:'Hands: hand-type drill',houts:'Hands: outs drill',hcat:'Hand type (flop drill)',hdraw:'Draw with a pair',outsN:'Outs: how many',outsP:'Outs: chance to hit'},OQ),'Skill');
   const L=stats.leaks, tot=Object.values(L).reduce((a,b)=>a+b,0);
   document.getElementById('t-leak').innerHTML = tot? `<tr><th>Mistake</th><th style="text-align:right">Count</th><th>What it means</th></tr>`+
     [['loose','Too loose','Played a hand the range folds'],['tight','Too tight','Folded a hand the range plays'],['passive','Too passive','Called or limped where the range raises'],['aggro','Too aggressive','Raised where the range calls or limps'],['size','Sizing','Right move, wrong bet size']]
@@ -1911,14 +1939,14 @@ function makeOOP(){
     const lowA=rs.includes(12)?rs.map(r=>r===12?-1:r):null;
     const span=a=>Math.max(...a)-Math.min(...a);
     const tight = rs.length>=3 && (span(rs.slice(0,3))<=4 || (lowA && span(lowA.sort((a,b)=>a-b).slice(0,3))<=4));
-    let pair2=null; for(let i=0;i<rs.length;i++) for(let j=i+1;j<rs.length;j++){ if(rs[i]-rs[j]<=2 && rs[j]>=4) pair2=[rs[i],rs[j]]; }
+    let pair2=null; for(let i=0;i<rs.length;i++) for(let j=i+1;j<rs.length;j++){ if(rs[i]!==12 && rs[i]-rs[j]<=2 && rs[j]>=4) pair2=[rs[i],rs[j]]; }
     const reasons=[];
     if(maxSuit>=3) reasons.push(board.length>=4&&maxSuit>=4?'four cards of one suit':'three cards of one suit: a flush is possible and more flush draws are out there');
     else if(maxSuit===2) reasons.push(`two ${({0:'spades',1:'hearts',2:'diamonds',3:'clubs'})[suits.indexOf(2)]}: flush draws are possible`);
     if(tight) reasons.push('the cards are close together, so lots of straight draws');
     else if(pair2) reasons.push(`the ${RCH[pair2[0]]} and ${RCH[pair2[1]]} are connected, so there are open-ended straight draws`);
     const wet=reasons.length>0;
-    return {wet, why: wet ? 'Wet: '+reasons.join('; ')+'.' : 'Dry: no flush draw is possible and the cards are spread out, so there are very few draws (gutshots at most).'};
+    return {wet, why: wet ? 'Wet: '+reasons.join('; ')+'.' : 'Dry: no flush draw is possible and the cards are spread out, so there are very few draws.'};
   }
   // The best possible hand on a board, reduced to what matters for "did the nuts change?"
   function nutKey(board){
@@ -1955,70 +1983,124 @@ function makeOOP(){
   /* ---------- your hand: the eight categories ---------- */
   const CATS={
     cpfs:{name:'Can play for stacks',short:'CPFS',desc:'happy to get all the money in: sets, two pair, straights, flushes, strong trips'},
-    thick:{name:'Thick value',short:'Thick',desc:'strong but not stack-off: overpairs, top pair with a good kicker'},
+    thick:{name:'Thick value',short:'Thick',desc:'strong but not stack-off: overpairs, top pair with a good kicker, big hands on scary boards'},
     thin:{name:'Thin value',short:'Thin',desc:'top pair with a weak kicker, second pair, a pocket pair under the top card'},
     sdv:{name:'Showdown value',short:'SDV',desc:'weak pairs and ace-high: can win at showdown but can\'t take heat'},
     combo:{name:'Combo draw',short:'Combo',desc:'a flush draw plus a straight draw: two draws at once'},
     he:{name:'High-equity draw',short:'HE',desc:'a flush draw or an open-ended straight draw'},
-    le:{name:'Low-equity draw',short:'LE',desc:'a gutshot or other weak draw'},
+    le:{name:'Low-equity draw',short:'LE',desc:'a gutshot, or a draw that often makes the second-best hand'},
     air:{name:'Air',short:'Air',desc:'nothing: no pair and no real draw'}
   };
   const CAT_ORDER=['cpfs','thick','thin','sdv','combo','he','le','air'];
-  function draws(hole,board){
-    if(board.length>=5) return {fd:false,oesd:false,gut:false};
-    const all=hole.concat(board); let fd=false, nut=false;
-    for(let s=0;s<4;s++){ const n=all.filter(c=>(c&3)===s).length; if(n===4&&hole.some(c=>(c&3)===s)){ fd=true;
-      const hi=Math.max(...hole.filter(c=>(c&3)===s).map(c=>c>>2)); const higher=[...Array(13).keys()].filter(r=>r>hi&&!board.some(c=>(c&3)===s&&(c>>2)===r)); nut=higher.length===0; } }
-    let rm=0,bm=0; all.forEach(c=>rm|=1<<(c>>2)); board.forEach(c=>bm|=1<<(c>>2));
-    let outs=0; if(straightHigh(rm)<0) for(let r=0;r<13;r++){ if(rm&(1<<r)) continue; if(straightHigh(rm|1<<r)>=0 && straightHigh(bm|1<<r)<0) outs++; }
-    return {fd, nutFd:nut, oesd:outs>=2, gut:outs===1};
+  /* What the board does to made hands and draws. */
+  function boardInfo(board){
+    const sc=[0,0,0,0], rc=new Array(13).fill(0); let bm=0; board.forEach(c=>{ sc[c&3]++; rc[c>>2]++; bm|=1<<(c>>2); });
+    const maxSuit=Math.max(...sc), suit=sc.indexOf(maxSuit), pairs=[], trips=[];
+    for(let r=12;r>=0;r--){ if(rc[r]===2) pairs.push(r); else if(rc[r]>=3) trips.push(r); }
+    let fourStraight=false; if(board.length>=4) for(let r=0;r<13;r++) if(!(bm&(1<<r))&&straightHigh(bm|1<<r)>=0) fourStraight=true;
+    return {bm,suit,mono:maxSuit===3,four:maxSuit>=4,pairs,trips,fourStraight};
   }
-  /* ctx.afterBigStabBarrel: on the turn after he stabbed big on the flop and fired again, downgrade
-     second pair and pocket pairs under the top card from thin value to showdown value (his 10-9 on K-9-4-2 example). */
+  /* Draws, and whether they are worth the name. A lone low card of a suit that already has three on the board, or a straight draw
+     when a flush is already possible, hits hands that are often second best: those are weak draws. */
+  function draws(hole,board){
+    const none={fd:false,nutFd:false,oesd:false,dg:false,gut:false,weakFd:false,weakSt:false};
+    if(board.length>=5) return none;
+    const B=boardInfo(board), all=hole.concat(board); let fd=false, nut=false, weakFd=false;
+    for(let s=0;s<4;s++){ const mine=hole.filter(c=>(c&3)===s); if(!mine.length||all.filter(c=>(c&3)===s).length!==4) continue;
+      const hi=Math.max(...mine.map(c=>c>>2)), higher=[...Array(13).keys()].filter(r=>r>hi&&!board.some(c=>(c&3)===s&&(c>>2)===r)).length;
+      if(mine.length===2||higher<=1){ fd=true; nut=higher===0; } else weakFd=true; }
+    let rm=0; all.forEach(c=>rm|=1<<(c>>2));
+    const outs=[]; if(straightHigh(rm)<0) for(let r=0;r<13;r++){ if(rm&(1<<r)) continue; if(straightHigh(rm|1<<r)>=0 && straightHigh(B.bm|1<<r)<0) outs.push(r); }
+    let oesd=outs.length>=2, gut=outs.length===1, weakSt=false;
+    const dg=oesd&&!(outs[1]-outs[0]===5||(outs[1]===12&&outs[0]===4));
+    if(B.four){ oesd=gut=false; }                                            // four of a suit out there: a straight is no longer worth chasing
+    const dirty=(B.mono&&!fd)||B.trips.length>0||B.pairs.length>1;           // a flush or a full house already beats the straight you would make
+    if(dirty&&(oesd||gut)){ weakSt=oesd; gut=true; oesd=false; }
+    if((B.trips.length||B.pairs.length>1)&&fd){ fd=false; weakFd=true; }
+    return {fd,nutFd:fd&&nut,oesd,dg:oesd&&dg,gut,weakFd,weakSt};
+  }
+  const LADDER=['cpfs','thick','thin','sdv'], dropCat=(k,n)=>LADDER[Math.min(3,LADDER.indexOf(k)+n)];
+  /* A hand has two sides: what it has made and what it can still make.
+       made: cpfs | thick | thin | sdv | null       draw: combo | he | le | null
+     cat is the side that leads the decision. When both are there (top pair plus a gutshot) both are true, and the decision uses both.
+     ctx.afterBigStabBarrel: on the turn after he stabbed big and fired again, second pair and pairs under the top card drop from thin
+     value to showdown value (his 10-9 on K-9-4-2 example). ctx.flopCat: a hand that was thick on the flop and only got an overcard stays thin. */
   function classify(hole,board,ctx){
     ctx=ctx||{};
-    const v=evalHand(hole.concat(board)), cat=v>>20, bv=board.length>=5?evalHand(board):-1;
-    const br=board.map(c=>c>>2), ub=[...new Set(br)].sort((a,b)=>b-a), top=ub[0], second=ub[1];
-    const h1=hole[0]>>2, h2=hole[1]>>2, pocket=h1===h2, hi=Math.max(h1,h2), lo=Math.min(h1,h2);
-    const d=draws(hole,board); const out=(k,why)=>({cat:k,why,draws:d});
-    const dTxt=()=>[d.fd?(d.nutFd?'the nut flush draw':'a flush draw'):'', d.oesd?'an open-ended straight draw':d.gut?'a gutshot':''].filter(Boolean).join(' and ');
-    // made hands that use your cards
-    if(cat>=4 && !(bv>=0&&v<=bv)){
-      const nm=cat===4?'a straight':cat===5?'a flush':cat===6?'a full house':cat===7?'quads':'a straight flush';
-      if(cat===6||cat===7){ if(pocket||br.includes(h1)||br.includes(h2)) return out('cpfs',`You have ${nm}: you're happy to get all the money in.`); }
-      else return out('cpfs',`You have ${nm}: you're happy to get all the money in.`);
+    const v=evalHand(hole.concat(board)), cat=v>>20, B=boardInfo(board);
+    const br=board.map(c=>c>>2), ub=[...new Set(br)].sort((a,b)=>b-a), top=ub[0], second=ub[1]===undefined?-1:ub[1];
+    const h1=hole[0]>>2, h2=hole[1]>>2, pocket=h1===h2, hi=Math.max(h1,h2), lo=Math.min(h1,h2), bpair=B.pairs.length?B.pairs[0]:-1;
+    const d=draws(hole,board), draw = d.fd&&(d.oesd||d.gut)?'combo' : (d.fd||d.oesd)?'he' : (d.gut||d.weakFd)?'le' : null;
+    const straightTxt=d.oesd?(d.dg?'a double gutshot':'an open-ended straight draw'):d.weakSt?'a straight draw on a board where a flush or full house is already possible':d.gut?'a gutshot':'';
+    const dTxt=[d.fd?(d.nutFd?'the nut flush draw':'a flush draw'):d.weakFd?'a weak flush draw (bigger ones beat it)':'', straightTxt].filter(Boolean).join(' and ');
+    const strong=(k,why)=>({cat:k,made:k,draw:null,why,draws:d});
+    const danger=B.four?'four cards of one suit are out there':B.fourStraight?'one card makes a straight':B.mono?'a flush is already possible':'';
+    // big made hands, but only as big as the board lets them be
+    if(cat===8||cat===7) return strong('cpfs',`You have ${cat===8?'a straight flush':'quads'}: you're happy to get all the money in.`);
+    if(cat===6){
+      if(B.trips.length&&pocket){ const t=B.trips[0], other=ub.find(r=>r!==t);
+        if(other!==undefined&&other>h1) return strong('sdv',`You have a full house, but three ${RPL[t]} are on the board and anyone with a ${RNAME[other]} has a bigger one.`);
+        return h1>=9 ? strong('cpfs',`You have a big full house (${RPL[t]} full of ${RPL[h1]}): you're happy to get all the money in.`)
+                     : strong('thick',`You have a full house (${RPL[t]} full of ${RPL[h1]}), but the ${RPL[t]} are on the board, so every bigger pocket pair beats you.`); }
+      if(B.pairs.length>1&&!hole.some(c=>(c>>2)===bpair)) return strong('thick',`You have a full house, but it's the smaller one: anyone with a ${RNAME[bpair]} beats you.`);
+      return strong('cpfs','You have a full house: you\'re happy to get all the money in.');
     }
-    if(pocket && br.includes(h1)) return out('cpfs',`You have a set of ${RPL[h1]}: the classic can-play-for-stacks hand.`);
-    const boardPaired=ub.length<br.length;
-    const tripsRank=[h1,h2].find(h=>br.filter(x=>x===h).length===2);
-    if(tripsRank!==undefined && !pocket){ const k=tripsRank===h1?h2:h1;
-      return k>=11 ? out('cpfs',`You have trips (${RPL[tripsRank]}) with ${k===12?'an ace':'a king'} kicker: strong enough to play for stacks.`)
-                   : out('thick',`You have trips (${RPL[tripsRank]}) with a weak kicker: strong, but a better kicker or a full house can beat you.`); }
-    if(!pocket && br.includes(h1) && br.includes(h2)){
-      return (hi===top) ? out('cpfs',`You have two pair (${RPL[hi]} and ${RPL[lo]}), including top pair: happy to get it all in.`)
-                        : out('thick',`You have bottom two pair (${RPL[hi]} and ${RPL[lo]}): strong, but top pair hands with a better second pair and sets beat you.`); }
+    if(cat===5){
+      if(!B.four) return strong('cpfs','You have a flush: you\'re happy to get all the money in.');
+      const mineHi=Math.max(...hole.filter(c=>(c&3)===B.suit).map(c=>c>>2)), above=[...Array(13).keys()].filter(r=>r>mineHi&&!board.some(c=>(c&3)===B.suit&&(c>>2)===r)).length;
+      return above===0 ? strong('cpfs','You have the nut flush: you\'re happy to get all the money in.')
+           : above<=2 ? strong('thick',`You have a flush, but four of the suit are on the board and ${above===1?'one bigger card':'two bigger cards'} of it beat${above===1?'s':''} you.`)
+                      : strong('thin',`You have a small flush with four of the suit on the board: any bigger ${({0:'spade',1:'heart',2:'diamond',3:'club'})[B.suit]} beats you.`);
+    }
+    if(cat===4){
+      let best=-1; for(let a=0;a<13;a++) for(let b=a;b<13;b++) best=Math.max(best,straightHigh(B.bm|1<<a|1<<b));
+      if(B.four) return strong('thin','You have a straight, but four cards of one suit are on the board: any one card of that suit beats you.');
+      if(B.mono) return strong('thick','You have a straight, but a flush is already possible: strong, not a stack-off hand.');
+      if(B.fourStraight&&(v&15)<best) return strong('thick','You have a straight, but there are four to a straight on the board and a bigger one is possible.');
+      return strong('cpfs','You have a straight: you\'re happy to get all the money in.');
+    }
+    if(pocket && br.includes(h1)){
+      if(B.four||B.fourStraight) return strong('thin',`You have a set of ${RPL[h1]}, but ${danger}. It wants to fill up cheaply, not play a huge pot.`);
+      if(B.mono&&board.length>=4) return strong('thick',`You have a set of ${RPL[h1]}, but ${danger}: strong, not a stack-off hand until the board pairs.`);
+      return strong('cpfs',`You have a set of ${RPL[h1]}: the classic can-play-for-stacks hand.`);
+    }
+    const adj=(k,why)=>{ const n=(B.four||B.fourStraight)?2:B.mono?1:0; if(!n) return strong(k,why);
+      const to=ctx.afterBigStabBarrel&&n===2?'sdv':LADDER[Math.min(2,LADDER.indexOf(k)+n)]; return strong(to,why.replace(/[.:][^.:]*\.$/,'')+`, but ${danger}, so it drops to ${CATS[to].name.toLowerCase()}.`); };
+    const tripsRank=pocket?undefined:[h1,h2].find(h=>br.filter(x=>x===h).length===2);
+    if(tripsRank!==undefined){ const k=tripsRank===h1?h2:h1;
+      return k>=11 ? adj('cpfs',`You have trips (${RPL[tripsRank]}) with ${k===12?'an ace':'a king'} kicker: strong enough to play for stacks.`)
+                   : adj('thick',`You have trips (${RPL[tripsRank]}) with a weaker kicker: strong, but a better kicker or a full house can beat you.`); }
+    let made=null, mwhy='', topPair=false;
+    const paired=pocket?[]:[h1,h2].filter(h=>br.includes(h)).sort((a,b)=>b-a);
+    const counterfeit=paired.length===2&&bpair>lo;      // 4-3 on T-4-3-T: the pair of tens on the board replaces your smaller pair
+    if(paired.length===2&&!counterfeit)
+      return (hi===top) ? adj('cpfs',`You have two pair (${RPL[hi]} and ${RPL[lo]}), including top pair: happy to get it all in.`)
+                        : adj('thick',`You have two pair (${RPL[hi]} and ${RPL[lo]}) without top pair: strong, but sets and bigger two pair beat you.`);
     // one pair
-    let made=null, mwhy='';
-    const pairWith = !pocket ? [h1,h2].filter(h=>br.includes(h)).sort((a,b)=>b-a)[0] : undefined;
+    const low2=B.pairs.length>1?B.pairs[1]:-1;          // two pairs on the board: a smaller pair of yours doesn't play
     if(pocket){
-      if(h1>top){ made='thick'; mwhy=`You have an overpair (${RPL[h1]}).`; }
-      else if(h1>second){ made= ctx.afterBigStabBarrel?'sdv':'thin'; mwhy=`You have ${RPL[h1]}, a pocket pair under the top card (${RNAME[top]}).`+(ctx.afterBigStabBarrel?' After a big stab and a second barrel, it drops to showdown value.':''); }
+      if(h1<low2) mwhy='';
+      else if(h1>top){ made='thick'; mwhy=`You have an overpair (${RPL[h1]}).`; }
+      else if(h1>second){ made='thin'; mwhy=`You have ${RPL[h1]}, a pocket pair under the top card (${RNAME[top]}).`; }
       else { made='sdv'; mwhy=`You have ${RPL[h1]}, a pocket pair below the second card on the board.`; }
-    } else if(pairWith!==undefined){
-      const k = pairWith===h1?h2:h1;
-      if(pairWith===top){ made= k>=9?'thick':'thin'; mwhy=`You have top pair (${RPL[top]}) with ${k>=9?'a good':'a weak'} kicker (${RCH[k]}).`; }
-      else if(pairWith===second){ made= ctx.afterBigStabBarrel?'sdv':'thin'; mwhy=`You have second pair (${RPL[second]}).`+(ctx.afterBigStabBarrel?' After a big stab and a second barrel, second pair drops to showdown value.':''); }
-      else { made='sdv'; mwhy=`You have a weak pair (${RPL[pairWith]}), below the top two cards.`; }
+    } else if(paired.length&&!B.trips.length){
+      const pr=paired[0], k=pr===h1?h2:h1, better=[...Array(13).keys()].filter(r=>r>k&&!br.includes(r)).length, good=k>=9||better<=1;
+      const cf=counterfeit?` (the pair of ${RPL[bpair]} on the board wipes out your ${RPL[lo]})`:'';
+      if(pr===top){ topPair=true; made= good&&!counterfeit?'thick':'thin'; mwhy=`You have top pair (${RPL[top]})${counterfeit?cf:` with ${good?'a good':'a weak'} kicker (${RCH[k]})`}.`; }
+      else if(pr===second){ made='thin'; mwhy=`You have second pair (${RPL[second]})${cf}.`; }
+      else { made='sdv'; mwhy=`You have a weak pair (${RPL[pr]}), below the top two cards${cf}.`; }
     }
-    if(made==='thick'||made==='thin'){ const dd=dTxt(); return out(made, mwhy+(dd?` (You also have ${dd}, but the made hand is what counts.)`:'')); }
-    // draws (with a weak pair or nothing)
-    const pairNote = made==='sdv' ? ' plus a weak pair' : '';
-    if(d.fd && (d.oesd||d.gut)) return out('combo',`You have a combo draw: ${dTxt()}${pairNote}.`);
-    if(d.fd||d.oesd) return out('he',`You have a high-equity draw: ${dTxt()}${pairNote}.`);
-    if(made==='sdv') return out('sdv',mwhy+' That\'s showdown value: it can win when checked down but can\'t take much heat.');
-    if(d.gut) return out('le',`You have a low-equity draw: a gutshot${hi===12?' (you also have ace-high, but the draw is what counts: ace-high rarely wins on its own)':''}.`);
-    if(hi===12) return out('sdv',`You have ace-high. Ace-high is showdown value.`);
-    return out('air','You have air: no pair and no real draw.');
+    if(made==='thin'&&!topPair&&ctx.afterBigStabBarrel&&!['cpfs','thick'].includes(ctx.flopCat)){ made='sdv'; mwhy+=' After a big stab and a second barrel, it drops to showdown value.'; }
+    if(made&&made!=='sdv'&&danger&&!d.fd){ const to=B.four?dropCat(made,2):ctx.afterBigStabBarrel?dropCat(made,1):made==='thick'?'thin':made; if(to!==made){ made=to; mwhy=mwhy.replace(/\.$/,'')+`, but ${danger}, so it drops to ${CATS[to].name.toLowerCase()}.`; } }
+    const overs=!pocket&&lo>top&&!B.mono;              // two live overcards: about six more outs
+    const ret=(k,why)=>({cat:k,made,draw,why,draws:d,overs,pair:pocket||paired.length>0});
+    const both=()=>` You also have ${dTxt}, so it is both: <b>${CATS[made].name.toLowerCase()} plus a ${CATS[draw].name.toLowerCase()}</b>.`;
+    if(made==='thick'||made==='thin') return ret(made, mwhy+(draw?both():''));
+    if(draw==='combo'||draw==='he') return ret(draw, made ? `You have a ${CATS[draw].name.toLowerCase()}: ${dTxt}. You also have a weak pair (${RPL[pocket?h1:paired[0]]}), which adds outs, but the draw leads.` : `You have a ${CATS[draw].name.toLowerCase()}: ${dTxt}.`);
+    if(made==='sdv') return ret('sdv',mwhy+(draw?both():' That\'s showdown value: it can win when checked down but can\'t take much heat.'));
+    if(draw==='le') return ret('le',`You have a low-equity draw: ${dTxt}${hi===12?' (you also have ace-high, but the draw is what counts: ace-high rarely wins on its own)':''}.`);
+    if(hi===12){ made='sdv'; return ret('sdv','You have ace-high. Ace-high is showdown value.'); }
+    return ret('air','You have air: no pair and no real draw.');
   }
 
   /* ---------- the flowcharts ---------- */
@@ -2034,24 +2116,36 @@ function makeOOP(){
     dyn:{xr:['cpfs','combo','thick','he','le'], xc:['thin','sdv'], xf:['air']},
     stat:{xr:['cpfs','combo'], xc:['thick','thin','he','le','sdv'], xf:['air']}
   };
-  function stabDecision(size, dynamicBoard, cat){
+  const ACT_RANK={xf:0,xc:1,xr:2};
+  /* Made hand and draw together: a real draw (combo or high-equity) can turn a call into a raise or a fold into a call.
+     A gutshot next to a pair never turns a call into a raise, but a weak pair plus a gutshot is about nine outs, enough to call a flop bet. */
+  function bothSides(h,f,flop){
+    if(typeof h==='string') return {act:f(h),by:h};
+    const base={act:f(h.cat),by:h.cat}; if(!h.made||!h.draw) return base;
+    if(h.draw==='le') return flop&&base.act==='xf' ? {act:'xc',by:h.cat,both:'A weak pair plus a gutshot is about nine outs, so together they are worth a call on the flop even though neither would be alone.'} : base;
+    const other=h.cat===h.draw?h.made:h.draw, a=f(other);
+    return ACT_RANK[a]>ACT_RANK[base.act] ? {act:a,by:other,both:`Your ${CATS[h.made].name.toLowerCase()} alone would ${base.act==='xc'?'only call':'fold'}, but the ${CATS[h.draw].name.toLowerCase()} that comes with it ${a==='xr'?'makes it a raise':'makes it a call'}.`} : base;
+  }
+  function stabDecision(size, dynamicBoard, hand){
     const b = size==='big'?'big':dynamicBoard?'dyn':'stat', t=STAB[b];
-    return {act: t.xr.includes(cat)?'xr':t.xc.includes(cat)?'xc':'xf', branch:b};
+    const res=Object.assign({branch:b},bothSides(hand,cat=>t.xr.includes(cat)?'xr':t.xc.includes(cat)?'xc':'xf',true));
+    if(res.act==='xf'&&hand.overs&&(size!=='big'||hand.draw==='le')){ res.act='xc'; res.both=size==='big' ? 'A gutshot with two overcards is about ten outs, enough to call one big bet.' : 'Two overcards are about six outs, and a small bet gives you a good enough price to call once.'; }
+    return res;
   }
   /* Turn after check-calling the flop (from the video's walkthrough; the chart itself isn't shown on screen).
      After a SMALL flop stab: lead with can-play-for-stacks and thick value; combo draws check to check-raise.
      After a BIG flop stab: never lead; facing his turn bet, check-raise CPFS and combo draws, check-call thick, thin and
      high-equity draws, check-fold showdown value and low-equity draws.
-     Not covered in the video (marked as trainer defaults): after a small flop stab, facing a turn bet with thin value,
-     showdown value or a high-equity draw (call) and with a low-equity draw or air (fold). */
+     Not covered in the video (marked as trainer defaults): after a small flop stab, facing a turn bet with thin value or a
+     high-equity draw (call) and with showdown value, a low-equity draw or air (fold). Showdown value folds because he has now bet
+     twice: against that range ace-high and weak pairs have about 20% equity and need about 27%. */
   function turnLead(flopSize, cat){ return (flopSize==='small' && (cat==='cpfs'||cat==='thick')) ? 'lead' : 'check'; }
   const TURN={ big:{xr:['cpfs','combo'], xc:['thick','thin','he'], xf:['sdv','le','air']},
-               small:{xr:['combo','cpfs','thick'], xc:['thin','sdv','he'], xf:['le','air']} };
+               small:{xr:['combo','cpfs','thick'], xc:['thin','he'], xf:['sdv','le','air']} };
   const TURN_DEFAULT={small:['thin','sdv','he','le','air','cpfs','thick']};
-  function turnFacing(flopSize, cat){
-    const t=TURN[flopSize]; const act=t.xr.includes(cat)?'xr':t.xc.includes(cat)?'xc':'xf';
-    const def = flopSize==='small' && TURN_DEFAULT.small.includes(cat);
-    return {act, isDefault:def};
+  function turnFacing(flopSize, hand){
+    const t=TURN[flopSize], r=bothSides(hand,cat=>t.xr.includes(cat)?'xr':t.xc.includes(cat)?'xc':'xf',false);
+    return Object.assign(r,{isDefault: flopSize==='small' && TURN_DEFAULT.small.includes(r.by)});
   }
 
   /* ---------- spots ---------- */
@@ -2070,13 +2164,14 @@ function makeOOP(){
   }
   function flopSpot(env,seed,want){
     const r=rng(seed);
-    for(let t=0;t<400;t++){
+    for(let t=0;t<1500;t++){
       const b=baseSpot(env,r); const combos=env.openCombos(b.seat); if(!combos.length) continue;
       const hole=pick(combos,r); const board=sample(deckWithout(hole),3,r);
-      const c=classify(hole,board); if(want&&want.cat&&c.cat!==want.cat) continue;
+      const c=classify(hole,board); if(want&&want.cat&&c.cat!==want.cat) continue; if(want&&want.both&&!(c.made&&c.draw)) continue;
+      if(want&&want.act==='bet'&&c.cat!=='thick'&&(c.cat!=='cpfs'||b.sprHigh)) continue;
       const w=wetness(board), d=dynamism(board), s=stabLikely(w,d,b.opp);
       if(want&&want.likely!==undefined&&s.likely!==want.likely) continue;
-      const dec=flopDecision(s.likely,b.sprHigh,c.cat);
+      const dec=flopDecision(s.likely,b.sprHigh,c.cat); if(want&&want.act&&dec.act!==want.act) continue;
       return Object.assign(b,{mode:'flop',hole,board,cls:c,wet:w,dyn:d,stab:s,dec});
     }
     return null;
@@ -2084,26 +2179,27 @@ function makeOOP(){
   // Mode 2: you checked (because his chart says so), he stabbed. Optionally continue to the turn.
   function stabSpot(env,seed,want){
     const r=rng(seed);
-    for(let t=0;t<600;t++){
+    for(let t=0;t<4000;t++){
       const b=baseSpot(env,r); const combos=env.openCombos(b.seat); if(!combos.length) continue;
       const hole=pick(combos,r); const board=sample(deckWithout(hole),3,r);
-      const c=classify(hole,board); if(want&&want.cat&&c.cat!==want.cat) continue;
+      const c=classify(hole,board); if(want&&want.cat&&c.cat!==want.cat) continue; if(want&&want.both&&!(c.made&&c.draw)) continue;
+      const size = want&&want.size ? want.size : (r()<0.5?'small':'big'), turn=!!(want&&want.turn);
+      let turnCard, tb, tc, lead, facing;
+      if(turn){                                           // cheap checks first: most deals are thrown away here
+        if(size==='big'&&stabDecision(size,false,c).act!=='xc') continue;
+        turnCard=pick(deckWithout(hole.concat(board)),r); tb=board.concat([turnCard]);
+        tc=classify(hole,tb,{afterBigStabBarrel:size==='big',flopCat:c.cat}); lead=turnLead(size,tc.cat); facing=turnFacing(size,tc);
+        if(want.act&&(lead==='lead'?'lead':facing.act)!==want.act) continue;
+      } else if(want&&want.act&&size==='big'&&stabDecision(size,false,c).act!==want.act) continue;
       const w=wetness(board), d=dynamism(board), s=stabLikely(w,d,b.opp);
       const fd=flopDecision(s.likely,b.sprHigh,c.cat); if(fd.act!=='check') continue;
-      const size = want&&want.size ? want.size : (r()<0.5?'small':'big');
+      const dec=stabDecision(size,w.wet||d.dynamic,c); if(turn ? dec.act!=='xc' : (want&&want.act&&dec.act!==want.act)) continue;   // the turn lesson starts after you check-called the flop
       const frac = size==='small' ? 0.25+r()*0.2 : 0.6+r()*0.4;
       let stab=Math.max(5,Math.round(b.pot*frac/5)*5);   // live bets come in $5 chips
       if(size==='small'){ while(stab>5 && stab/b.pot>=0.5) stab-=5; } else { while(stab/b.pot<=0.5) stab+=5; }
-      const dec=stabDecision(size,w.wet||d.dynamic,c.cat);
       const spot=Object.assign(b,{mode:'stab',hole,board,cls:c,wet:w,dyn:d,stab:s,flopDec:fd,size,stabAmt:stab,stabFrac:stab/b.pot,dec});
-      if(want&&want.turn){
-        if(dec.act!=='xc') continue;                      // the turn lesson starts after you check-called the flop
-        const turnCard=pick(deckWithout(hole.concat(board)),r); const tb=board.concat([turnCard]);
-        const pot2=b.pot+2*stab;
-        const ctx={afterBigStabBarrel: size==='big'};
-        const tc=classify(hole,tb,ctx), lead=turnLead(size,tc.cat);
-        const barrel=Math.max(10,Math.round(pot2*(0.5+r()*0.25)/5)*5);
-        const facing=turnFacing(size,tc.cat);
+      if(turn){
+        const pot2=b.pot+2*stab, barrel=Math.max(10,Math.round(pot2*(0.5+r()*0.25)/5)*5);
         Object.assign(spot,{mode:'turn',turnCard,turnBoard:tb,pot2,turnCls:tc,turnLeadAct:lead,barrel,turnFacing:facing});
       }
       return spot;
@@ -2148,9 +2244,9 @@ function makeOOP(){
     if(v.mode==='flop') sp.dec=flopDecision(s.likely,sp.sprHigh,c.cat);
     else {
       sp.flopDec=flopDecision(s.likely,sp.sprHigh,c.cat); sp.stabAmt=v.stabAmt; sp.stabFrac=v.stabAmt/pot; sp.size=v.size||(sp.stabFrac>0.5?'big':'small');
-      sp.dec=stabDecision(sp.size,w.wet||d.dynamic,c.cat);
+      sp.dec=stabDecision(sp.size,w.wet||d.dynamic,c);
       if(v.mode==='turn'){ const tc=card(v.turnCard), tb=board.concat([tc]); sp.turnCard=tc; sp.turnBoard=tb; sp.pot2=pot+2*v.stabAmt;
-        sp.turnCls=classify(hole,tb,{afterBigStabBarrel:sp.size==='big'}); sp.turnLeadAct=turnLead(sp.size,sp.turnCls.cat); sp.barrel=v.barrel; sp.turnFacing=turnFacing(sp.size,sp.turnCls.cat); }
+        sp.turnCls=classify(hole,tb,{afterBigStabBarrel:sp.size==='big',flopCat:c.cat}); sp.turnLeadAct=turnLead(sp.size,sp.turnCls.cat); sp.barrel=v.barrel; sp.turnFacing=turnFacing(sp.size,sp.turnCls); }
     }
     return sp;
   }
@@ -2202,7 +2298,7 @@ function makeOOP(){
     }
     return want.kind ? outsSpot(env,seed+1,Object.assign({},want,{kind:null})) : null;
   }
-  return {outsOf,outsSpot,outsKind,card,cardStr,SUITSYM,evalHand,wetness,dynamism,stabLikely,classify,draws,flopDecision,stabDecision,turnLead,turnFacing,STAB,TURN,
+  return {boardInfo,outsOf,outsSpot,outsKind,card,cardStr,SUITSYM,evalHand,wetness,dynamism,stabLikely,classify,draws,flopDecision,stabDecision,turnLead,turnFacing,STAB,TURN,
           CATS,CAT_ORDER,OPP,VIDEO,videoSpot,flopSpot,stabSpot,rng};
 }
 
@@ -2242,8 +2338,8 @@ const OOP_LEAF={
   'turn-big-xc':'Check-call thick value, thin value and high-equity draws.',
   'turn-big-xf':'Check-fold showdown value and low-equity draws (and air).',
   'turn-small-xr':'Combo draws check-raise to maximize fold equity against his weak range.',
-  'turn-small-xc':'Trainer default (the video doesn\'t cover this): thin value, showdown value and high-equity draws call a turn bet after a small flop stab.',
-  'turn-small-xf':'Trainer default (the video doesn\'t cover this): low-equity draws and air fold to a turn bet after a small flop stab.'
+  'turn-small-xc':'Trainer default (the video doesn\'t cover this): thin value and high-equity draws call a turn bet after a small flop stab.',
+  'turn-small-xf':'Trainer default (the video doesn\'t cover this): showdown value, low-equity draws and air fold to a turn bet after a small flop stab. He has bet twice now, and against that range ace-high and weak pairs win about 20% of the time but need about 27%.'
 };
 let oopMode='flop', oopTurn=false, oopWalk='speed', oopSrc='mix', oopSpot=null, oopQs=[], oopIdx=0, oopDone=false, oopVidPtr={flop:0,stab:0,turn:0}, oopStarted=false;
 /* Decision timer: starts when the hand appears, records each answer's time and the total. Goal: 30 seconds, like a live 1/3 table. */
@@ -2277,20 +2373,22 @@ function oopMakeSpot(){
   const useVideo = oopSrc==='video' || (oopSrc==='mix' && Math.random()<0.25);
   if(useVideo && vids.length){ const v=vids[oopVidPtr[m]%vids.length]; oopVidPtr[m]++; return oop.videoSpot(v.id); }
   const seed=(Math.random()*2**31)|0;
-  if(m==='flop') return oop.flopSpot(oopEnv,seed,{cat:pick(OOP_CATS),likely:Math.random()<0.5});
-  if(m==='stab') return oop.stabSpot(oopEnv,seed,{cat:pick(OOP_CATS),size:Math.random()<0.5?'small':'big'});
-  return oop.stabSpot(oopEnv,seed,{turn:true,size:Math.random()<0.5?'small':'big'});
+  const x=Math.random(), size=Math.random()<0.5?'small':'big', both=Math.random()<0.2;
+  if(m==='flop') return oop.flopSpot(oopEnv,seed, x<0.26?{act:'bet',both:Math.random()<0.12}: both?{both}:{cat:pick(OOP_CATS),likely:x<0.75});
+  if(m==='stab') return oop.stabSpot(oopEnv,seed, both?{both,size}:x<0.31?{act:'xr',cat:pick(size==='big'?['cpfs','combo']:['cpfs','combo','thick','he']),size}:x<0.6?{act:'xc',size}:{act:'xf',size});
+  if(both) return oop.stabSpot(oopEnv,seed,{turn:true,both,size});
+  return x<0.28 ? oop.stabSpot(oopEnv,seed,{turn:true,act:'lead',size:'small'}) : oop.stabSpot(oopEnv,seed,{turn:true,act:x<0.5?'xr':x<0.76?'xc':'xf',size});
 }
 
 /* ---------- Hand type drill: name the category of your hand on the flop ---------- */
 const OOP_CAT_GUIDE={
-  cpfs:{means:'A hand you are happy to put all your money in with.', rule:'Sets, straights, flushes, full houses, two pair that includes top pair, and trips with an ace or king kicker.', ex:'7-7 on 7-K-2 (set) · A-K on A-K-4 (top two pair) · 9-8 on 7-6-5 (straight)'},
-  thick:{means:'Strong, but not a hand to stack off with. You bet it for value.', rule:'Overpairs, top pair with a jack or better kicker, bottom two pair, and trips with a weak kicker.', ex:'Q-Q on J-8-3 (overpair) · A-Q on Q-6-2 (top pair, ace kicker)'},
+  cpfs:{means:'A hand you are happy to put all your money in with.', rule:'Sets, straights, flushes, full houses, two pair that includes top pair, and trips with an ace or king kicker. The board can take it away: once a flush is already possible, straights, two pair and trips drop a level.', ex:'7-7 on 7-K-2 (set) · A-K on A-K-4 (top two pair) · 9-8 on 7-6-5 (straight)'},
+  thick:{means:'Strong, but not a hand to stack off with. You bet it for value.', rule:'Overpairs, top pair with a jack or better kicker, bottom two pair, and trips with a weak kicker. With three of one suit on the flop, an overpair or top pair without a big card of that suit drops to thin.', ex:'Q-Q on J-8-3 (overpair) · A-Q on Q-6-2 (top pair, ace kicker)'},
   thin:{means:'Ahead of some of his hands, but not many. It wants a cheap showdown.', rule:'Top pair with a ten or worse kicker, second pair, and a pocket pair between the top two board cards.', ex:'K-T on K-6-2 (top pair, weak kicker) · 8-7 on J-8-3 (second pair) · T-T on Q-5-2'},
   sdv:{means:'Showdown value: it can win if checked down but can\'t take heat.', rule:'A weak pair (below the second board card), a pocket pair under both top cards, or ace-high with no pair and no draw.', ex:'5-4 on K-Q-4 (bottom pair) · 4-4 on K-Q-7 · A-9 on K-7-3 (ace-high)'},
   combo:{means:'A draw with so much equity it can play like a made hand.', rule:'A flush draw plus a straight draw (open-ended or gutshot): two draws at once. A pair does not make a combo draw.', ex:'J-T of hearts on 9-8-2 with two hearts · 8-7 of diamonds on T-6-5 with two diamonds'},
-  he:{means:'A strong draw: roughly a one-in-three chance to improve by the river.', rule:'A flush draw, or an open-ended straight draw (four in a row with both ends open), without both at once. A weak pair (below the top two cards) does not change that; top pair and second pair are made hands.', ex:'A-5 of clubs on K-9-2 with two clubs · J-T on Q-9-4 · T-9 on Q-T-J (weak pair, still just an open-ended draw)'},
-  le:{means:'A weak draw: it hits rarely and often to a second-best hand.', rule:'A gutshot straight draw only (one card fills it), with no pair and no flush draw. A gutshot beats ace-high: the draw is what counts.', ex:'J-9 on K-T-2 · 8-7 on J-9-2 · A-J on K-Q-8 (needs a ten)'},
+  he:{means:'A strong draw: roughly a one-in-three chance to improve by the river.', rule:'A flush draw, or an open-ended straight draw (four in a row with both ends open), without both at once. With a pair, the hand is both: name either, then the draw. A lone low card of a suit with three on the board does not count.', ex:'A-5 of clubs on K-9-2 with two clubs · J-T on Q-9-4 · 9-8 on J-T-3'},
+  le:{means:'A weak draw: it hits rarely and often to a second-best hand.', rule:'A gutshot (one card fills it), one low card of a suit that already has three on the board, or a straight draw when a flush is already possible. A gutshot beats ace-high: the draw is what counts. With a pair, the hand is both.', ex:'J-9 on K-T-2 · 8-7 on J-9-2 · A-J on K-Q-8 (needs a ten)'},
   air:{means:'Nothing. No pair, no real draw.', rule:'No pair, no flush draw, no open-ended or gutshot straight draw, and not even ace-high.', ex:'8-3 on K-J-5 · 7-2 on Q-9-4'}
 };
 
@@ -2301,9 +2399,11 @@ const OOP_MIX={
   'combo|he':'A combo draw is two draws at once: a flush draw plus a straight draw. A single flush draw or open-ended draw, even with a weak pair, is a high-equity draw.',
   'he|le':'Open-ended means eight outs (two ends fill the straight) and a flush draw has nine. A gutshot has only four outs, so it is a low-equity draw.',
   'sdv|air':'Ace-high counts as showdown value, and so does any weak pair. Air is no pair, no ace and no draw.',
-  'sdv|le':'A gutshot is a low-equity draw even with an ace in your hand. Showdown value is only for hands with no draw at all.',
-  'thick|he':'A made pair beats a draw: top pair with a good kicker stays thick value even when you also hold a flush draw.',
-  'thin|he':'Top pair and second pair are made hands and beat a draw in this system. A weak pair (below the top two cards) plus a big draw is a high-equity draw.'
+  'sdv|le':'Ace-high with a gutshot is a low-equity draw: the draw is what counts. A weak pair with a gutshot is both.',
+  'thick|he':'Top pair or an overpair with a flush draw or open-ender is both. Without the draw, it is just thick value.',
+  'thick|le':'Top pair or an overpair with a gutshot is both: thick value plus a low-equity draw. Without a gutshot it is just thick value.',
+  'thin|le':'Second pair with a gutshot is both: thin value plus a low-equity draw.',
+  'thin|he':'Second pair with a flush draw or open-ender is both: thin value plus a high-equity draw.'
 };
 function oopMixTip(a,b){ return OOP_MIX[a+'|'+b]||OOP_MIX[b+'|'+a]||''; }
 function oopHandSpot(){
@@ -2311,14 +2411,14 @@ function oopHandSpot(){
   const w=OOP_CATS.map(k=>{ const c=cs[k]; return c&&c[0]>=3 ? 1+2*(1-c[1]/c[0]) : 1.5; });   // misses come up more often
   let x=Math.random()*w.reduce((a,b)=>a+b,0), cat=OOP_CATS[0];
   for(let i=0;i<w.length;i++){ x-=w[i]; if(x<0){ cat=OOP_CATS[i]; break; } }
-  const sp=oop.flopSpot(oopEnv,seed,{cat}); if(sp) sp.handDrill=true; return sp;
+  const sp=oop.flopSpot(oopEnv,seed,Math.random()<0.25?{both:true}:{cat}); if(sp) sp.handDrill=true; return sp;
 }
 function oopHandHTML(sp){
-  const q=oopQs[0], mine=sp.cls.cat, pick=q&&q.res?q.res.pick:null, ok=!!(q&&q.res&&q.res.ok), G=OOP_CAT_GUIDE;
-  let h=(oopVerdict||'')+`<div class="hdrill"><div class="hd-ans"><b>${oop.CATS[mine].name}</b><span class="cc me">${oop.CATS[mine].short}</span></div>`+
+  const q=oopQs[0], mine=sp.cls.cat, sides=oopSides(sp.cls), pick=q&&q.res?q.res.pick:null, ok=!!(q&&q.res&&q.res.ok), G=OOP_CAT_GUIDE;
+  let h=(oopVerdict||'')+`<div class="hdrill"><div class="hd-ans"><b>${oopCatName(sp.cls)}</b>${sides.map(k=>`<span class="cc me">${oop.CATS[k].short}</span>`).join(' ')}</div>`+
     `<p>${sp.cls.why}</p><p><b>What it means:</b> ${G[mine].means}</p><p><b>How the trainer decides:</b> ${G[mine].rule}</p>`;
   if(pick&&!ok) h+=`<p class="hd-you"><b>You said ${oop.CATS[pick].name}.</b> ${oopMixTip(mine,pick)||('That one is: '+G[pick].means)}</p>`;
-  h+=`<div class="hd-list">`+OOP_CATS.map(k=>`<div class="hd-row${k===mine?' me':''}${pick&&!ok&&k===pick?' you':''}"><b>${oop.CATS[k].name}</b><span>${G[k].means} ${G[k].rule}</span><em>e.g. ${G[k].ex}</em></div>`).join('')+`</div></div>`;
+  h+=`<div class="hd-list">`+OOP_CATS.map(k=>`<div class="hd-row${sides.includes(k)?' me':''}${pick&&!ok&&k===pick?' you':''}"><b>${oop.CATS[k].name}</b><span>${G[k].means} ${G[k].rule}</span><em>e.g. ${G[k].ex}</em></div>`).join('')+`</div></div>`;
   return h;
 }
 
@@ -2378,10 +2478,21 @@ function oopOutsHTML(sp){
   h+=`<div class="hd-you">${oopOutsMath(sp)}</div></div>`;
   return h;
 }
+const oopCatName=c=>c.made&&c.draw?`${oop.CATS[c.made].name} + ${oop.CATS[c.draw].name.toLowerCase()}`:oop.CATS[c.cat].name;
+const oopSides=c=>c.made&&c.draw?[c.cat,c.cat===c.draw?c.made:c.draw]:[c.cat];
+const oopRight=(q,v)=>v===q.ans||!!(q.alt&&q.alt.includes(v));
+const oopActWhy=(t,d)=>(d.both?`<b>${d.both}</b> `:'')+t;
+function oopRiverNeed(sp){ // what a draw has to win later for a turn call to break even
+  if(sp.turnFacing.act!=='xc'||!['he','combo'].includes(sp.turnFacing.by)) return '';
+  const o=oop.outsOf(sp.hole,sp.turnBoard).total; if(!o) return ''; const p=o/46, x=Math.round(sp.barrel*(1-p)/p-(sp.pot2+sp.barrel)); 
+  return x<=0?` With ${o} outs the price alone is good enough.`:` You have ${o} outs (${Math.round(p*100)}%), so this call needs about $${x} more on the river when you hit. If he won't pay that, fold.`; }
 function oopCatOpts(){ return OOP_CATS.map(k=>({v:k,t:oop.CATS[k].name})); }
 function oopBuildQs(sp){
   if(sp.outsDrill) return oopOutsQs(sp);
-  if(sp.handDrill) return [{key:'hcat',final:true,q:'What type of hand is this on the flop?',opts:oopCatOpts(),ans:sp.cls.cat,why:sp.cls.why+' '+OOP_CAT_GUIDE[sp.cls.cat].rule}];
+  if(sp.handDrill){ const c=sp.cls, sides=oopSides(c), qs=[{key:'hcat',final:true,q:'What type of hand is this on the flop?',opts:oopCatOpts(),ans:c.cat,alt:sides,why:c.why+' '+OOP_CAT_GUIDE[c.cat].rule}];
+    // a pair can come with a draw, so any pair gets the second question (asking only when there is one would give it away)
+    if(c.pair&&c.made) qs.push({key:'hdraw',final:true,q:'Any draw to go with the pair?',opts:[{v:'none',t:'No draw'},{v:'le',t:'Low-equity draw'},{v:'he',t:'High-equity draw'},{v:'combo',t:'Combo draw'}],ans:c.draw||'none',why:c.why});
+    return qs; }
   const qs=[], full=oopWalk==='full', speed=oopWalk==='speed', ask=full||speed;
   const yn=[{v:true,t:'Yes'},{v:false,t:'No'}];
   if(sp.mode==='flop'){
@@ -2389,24 +2500,24 @@ function oopBuildQs(sp){
     if(ask) qs.push({key:'dyn',q:'Static or dynamic?',opts:[{v:false,t:'Static'},{v:true,t:'Dynamic'}],ans:sp.dyn.dynamic,why:sp.dyn.why+oopDynHint(sp)});
     if(ask) qs.push({key:'stab',q:'Will he stab if you check?',opts:yn,ans:sp.stab.likely,why:sp.stab.why});
     if(ask && !sp.stab.likely) qs.push({key:'spr',q:'SPR over 15?',opts:yn,ans:sp.sprHigh,why:oopSprWhy(sp)});
-    if(full) qs.push({key:'cat',q:'What kind of hand do you have?',opts:oopCatOpts(),ans:sp.cls.cat,why:sp.cls.why});
+    if(full) qs.push({key:'cat',q:'What kind of hand do you have?',opts:oopCatOpts(),ans:sp.cls.cat,alt:oopSides(sp.cls),why:sp.cls.why});
     const leaf = sp.dec.leaf==='deep-check' && sp.cls.cat==='cpfs' ? 'deep-check-cpfs' : sp.dec.leaf;
     qs.push({key:'act',final:true,q:'Your move on the flop?',opts:[{v:'bet',t:'Bet'},{v:'check',t:'Check'}],ans:sp.dec.act,why:OOP_LEAF[leaf]});
   } else if(sp.mode==='stab'){
     if(ask){
       qs.push({key:'size',q:'Small or big stab?',opts:[{v:'small',t:'Small (under ½ pot)'},{v:'big',t:'Big (over ½ pot)'}],ans:sp.size,why:`$${sp.stabAmt} into $${sp.pot} is ${oopPct(sp.stabFrac)} of the pot: ${sp.size==='big'?'over':'under'} half pot, so ${sp.size}.`});
       if(sp.size==='small') qs.push({key:'btype',q:'Board type?',opts:[{v:true,t:'Dynamic / wet'},{v:false,t:'Static / dry'}],ans:oopDynWet(sp),why:oopDynWetWhy(sp)});
-      if(full) qs.push({key:'cat',q:'What kind of hand do you have?',opts:oopCatOpts(),ans:sp.cls.cat,why:sp.cls.why});
+      if(full) qs.push({key:'cat',q:'What kind of hand do you have?',opts:oopCatOpts(),ans:sp.cls.cat,alt:oopSides(sp.cls),why:sp.cls.why});
     }
-    qs.push({key:'act',final:true,q:`He bets $${sp.stabAmt}. Your move?`,opts:[{v:'xr',t:'Check-raise'},{v:'xc',t:'Check-call'},{v:'xf',t:'Check-fold'}],ans:sp.dec.act,why:OOP_LEAF[sp.dec.branch+'-'+sp.dec.act]});
+    qs.push({key:'act',final:true,q:`He bets $${sp.stabAmt}. Your move?`,opts:[{v:'xr',t:'Check-raise'},{v:'xc',t:'Check-call'},{v:'xf',t:'Check-fold'}],ans:sp.dec.act,why:oopActWhy(OOP_LEAF[sp.dec.branch+'-'+sp.dec.act],sp.dec)});
   } else {
     if(ask){
       qs.push({key:'fsize',q:'His flop stab: small or big?',opts:[{v:'small',t:'Small'},{v:'big',t:'Big'}],ans:sp.size,why:`He stabbed $${sp.stabAmt} into $${sp.pot} (${oopPct(sp.stabFrac)} of the pot): ${sp.size}. On the turn this matters as much as his turn size, because players put too many strong hands in the big size and too many weak hands in the small size.`});
-      if(full) qs.push({key:'tcat',q:'What kind of hand do you have now, on the turn?',opts:oopCatOpts(),ans:sp.turnCls.cat,why:sp.turnCls.why});
+      if(full) qs.push({key:'tcat',q:'What kind of hand do you have now, on the turn?',opts:oopCatOpts(),ans:sp.turnCls.cat,alt:oopSides(sp.turnCls),why:sp.turnCls.why});
     }
     const leadWhy = sp.turnLeadAct==='lead' ? OOP_LEAF['turn-lead'] : sp.size==='big' ? OOP_LEAF['turn-check-big'] : sp.turnCls.cat==='combo' ? OOP_LEAF['turn-check-combo'] : OOP_LEAF['turn-check-small'];
     qs.push({key:'lead',final:true,q:'You act first on the turn. Lead or check?',opts:[{v:'lead',t:'Lead (bet)'},{v:'check',t:'Check'}],ans:sp.turnLeadAct,why:leadWhy});
-    if(sp.turnLeadAct==='check') qs.push({key:'tact',final:true,pre:`You check. He bets $${sp.barrel}.`,q:'Your move?',opts:[{v:'xr',t:'Check-raise'},{v:'xc',t:'Check-call'},{v:'xf',t:'Check-fold'}],ans:sp.turnFacing.act,why:OOP_LEAF[`turn-${sp.size}-${sp.turnFacing.act}`]});
+    if(sp.turnLeadAct==='check') qs.push({key:'tact',final:true,pre:`You check. He bets $${sp.barrel}.`,q:'Your move?',opts:[{v:'xr',t:'Check-raise'},{v:'xc',t:'Check-call'},{v:'xf',t:'Check-fold'}],ans:sp.turnFacing.act,why:oopActWhy(OOP_LEAF[`turn-${sp.size}-${sp.turnFacing.act}`],sp.turnFacing)+oopRiverNeed(sp)});
   }
   return qs;
 }
@@ -2535,16 +2646,16 @@ function oopPath(sp){
     S.push({key:'dyn',q:'Static or dynamic?',a:sp.dyn.dynamic?'Dynamic':'Static',why:sp.dyn.why+oopDynHint(sp)});
     S.push({key:'stab',q:'Will he stab if you check?',a:yn(sp.stab.likely),why:sp.stab.why});
     if(!sp.stab.likely) S.push({key:'spr',q:'SPR over 15?',a:yn(sp.sprHigh),why:oopSprWhy(sp)});
-    S.push({key:'cat',q:'Your hand',a:oop.CATS[sp.cls.cat].name,why:sp.cls.why});
+    S.push({key:'cat',q:'Your hand',a:oopCatName(sp.cls),why:sp.cls.why});
     S.push({key:'act',q:'Decision',a:OOP_ACT[sp.dec.act],final:true});
   } else if(sp.mode==='stab'){
     S.push({key:'size',q:'Small or big stab?',a:sp.size==='big'?'Big':'Small',why:`$${sp.stabAmt} into $${sp.pot} = ${oopPct(sp.stabFrac)} of the pot (${sp.size==='big'?'over':'under'} half).`});
     if(sp.size==='small') S.push({key:'btype',q:'Board type?',a:oopDynWet(sp)?'Dynamic / wet':'Static / dry',why:oopDynWetWhy(sp)});
-    S.push({key:'cat',q:'Your hand',a:oop.CATS[sp.cls.cat].name,why:sp.cls.why});
+    S.push({key:'cat',q:'Your hand',a:oopCatName(sp.cls),why:sp.cls.why});
     S.push({key:'act',q:'Decision',a:OOP_ACT[sp.dec.act],final:true});
   } else {
     S.push({key:'fsize',q:'His flop stab: small or big?',a:sp.size==='big'?'Big':'Small',why:`$${sp.stabAmt} into $${sp.pot} = ${oopPct(sp.stabFrac)} of the pot.`});
-    S.push({key:'tcat',q:'Your hand on the turn',a:oop.CATS[sp.turnCls.cat].name,why:sp.turnCls.why});
+    S.push({key:'tcat',q:'Your hand on the turn',a:oopCatName(sp.turnCls),why:sp.turnCls.why});
     S.push({key:'lead',q:'Lead or check?',a:OOP_ACT[sp.turnLeadAct],final:true});
     if(sp.turnLeadAct==='check') S.push({key:'tact',q:`He bets $${sp.barrel}`,a:OOP_ACT[sp.turnFacing.act],final:true});
   }
@@ -2560,14 +2671,14 @@ function oopBranch(sp){
   }
   if(sp.mode==='stab'){ const b=sp.dec.branch, t=oop.STAB[b];
     return {title: b==='big'?'Big stab':b==='dyn'?'Small stab, dynamic / wet board':'Small stab, static / dry board', rows:T([['xr',t.xr],['xc',t.xc],['xf',t.xf]])}; }
-  if(sp.size==='small') return {title:'After a small flop stab', rows:T([['lead',['cpfs','thick']],['xr',['combo'],'check, then raise his bet'],['xc',['thin','sdv','he'],'trainer default'],['xf',['le','air'],'trainer default']])};
+  if(sp.size==='small') return {title:'After a small flop stab', rows:T([['lead',['cpfs','thick']],['xr',['combo'],'check, then raise his bet'],['xc',['thin','he'],'trainer default'],['xf',['sdv','le','air'],'trainer default']])};
   return {title:'After a big flop stab: never lead, check and respond', rows:T([['xr',['cpfs','combo']],['xc',['thick','thin','he']],['xf',['sdv','le','air']]])};
 }
 function oopPathHTML(sp){
   if(sp.handDrill) return oopHandHTML(sp);
   if(sp.outsDrill) return oopOutsHTML(sp);
   const steps=oopPath(sp), byKey={}; oopQs.forEach(q=>byKey[q.key]=q);
-  const mine=(sp.mode==='turn'?sp.turnCls:sp.cls).cat;
+  const dc=sp.mode==='turn'?(sp.turnLeadAct==='check'?sp.turnFacing:null):sp.mode==='stab'?sp.dec:null, mine=(dc&&dc.by)||(sp.mode==='turn'?sp.turnCls:sp.cls).cat;
   let h=(oopVerdict||'')+'<div class="path">';
   steps.forEach(st=>{ const q=byKey[st.key]; const mark=q&&q.res?(q.res.ok?'ok':'no'):'info';
     const you=q&&q.res&&!q.res.ok?`<span class="pyou">you: ${q.opts.find(o=>o.v===q.res.pick).t}</span>`:'';
@@ -2580,8 +2691,8 @@ function oopAnswer(j){
   if(!oopSpot) return;
   if(oopDone){ const lq=oopQs[oopQs.length-1], lo=lq&&lq.opts[j]; if(lo&&lo.v===lq.ans) oopNew(); return; } const q=oopQs[oopIdx]; const o=q.opts[j]; if(!o) return;
   const now=oopNow(); q.time=now-oopQT0; oopQT0=now;
-  q.res={pick:o.v, ok:o.v===q.ans}; oopMark(q.key,q.res.ok);
-  if(oopSpot.handDrill){ const st=oopStats(); st.cats=st.cats||{}; const ck=oopSpot.cls.cat; st.cats[ck]=st.cats[ck]||[0,0]; st.cats[ck][0]++; if(q.res.ok) st.cats[ck][1]++; }
+  q.res={pick:o.v, ok:oopRight(q,o.v)}; oopMark(q.key,q.res.ok);
+  if(oopSpot.handDrill){ const st=oopStats(); st.cats=st.cats||{}; const ck=oopSpot.cls.cat; if(q.key==='hcat') st.cats[ck]=st.cats[ck]||[0,0], st.cats[ck][0]++, st.cats[ck][1]+=q.res.ok?1:0; }
   const ts=oopTimeStats(); ts.qt[q.key]=ts.qt[q.key]||[0,0]; ts.qt[q.key][0]++; ts.qt[q.key][1]+=q.time;
   oopIdx++;
   if(oopIdx>=oopQs.length){ oopDone=true; oopFinish(); }
@@ -2597,7 +2708,7 @@ function oopFinish(){
   const steps=oopQs.filter(q=>!q.final), stepsOk=steps.filter(q=>q.res.ok).length;
   const fb=document.getElementById('oop-feedback');
   const secs=total/1000, cls=secs<OOP_GOAL*0.66?'good':secs<OOP_GOAL?'warn':'bad';
-  let html=`<div class="verdict"><span class="pill ${ok?'ok':'no'}">${ok?'Correct':'Mistake'}</span><span class="what">${finals.map(q=>q.opts.find(o=>o.v===q.ans).t).join(', then ')}${steps.length?` · ${stepsOk}/${steps.length} reads right`:''}</span></div>`+
+  let html=`<div class="verdict"><span class="pill ${ok?'ok':'no'}">${ok?'Correct':'Mistake'}</span><span class="what">${sp.handDrill?oopCatName(sp.cls):finals.map(q=>q.opts.find(o=>o.v===q.ans).t).join(', then ')}${steps.length?` · ${stepsOk}/${steps.length} reads right`:''}</span></div>`+
     `<div class="timeline"><span class="tbig ${cls}">${oopSec(total)}</span><span>${secs<=OOP_GOAL?`inside the ${OOP_GOAL}s you'd have at the table`:`over the ${OOP_GOAL}s you'd have at the table`}${prevAvg!==null?` · your average ${oopSec(prevAvg)}${total<prevAvg?' (faster)':''}`:''} · best ${oopSec(T.best)}</span></div>`;
   if(sp.video) html+=`<div class="tag">From the video</div><p>${sp.note}</p>`;
   if(!sp.handDrill&&!sp.outsDrill) html+=`<details class="fullchart"><summary>Full flowchart</summary>${oopChartHTML(sp)}</details>`;
@@ -2617,7 +2728,7 @@ function oopQuickReads(sp,handOnly){
 }
 /* Draw his flowcharts with the path for this hand lit up. */
 function oopChartHTML(sp){
-  const mine=(sp.mode==='turn'?sp.turnCls.cat:sp.cls.cat);
+  const dc=sp.mode==='turn'?(sp.turnLeadAct==='check'?sp.turnFacing:null):sp.mode==='stab'?sp.dec:null, mine=(dc&&dc.by)||(sp.mode==='turn'?sp.turnCls.cat:sp.cls.cat);
   const C=(k,on)=>`<span class="cc${on&&k===mine?' me':''}">${oop.CATS[k].short}</span>`;
   const leaf=(act,cats,on,extra)=>`<div class="leaf${on?' on':''}"><b class="a-${act}">${OOP_ACT[act]}</b><div>${cats.map(k=>C(k,on)).join(' ')}${extra||''}</div></div>`;
   const node=(t,on)=>`<div class="node${on?' on':''}">${t}</div>`;
@@ -2630,7 +2741,7 @@ function oopChartHTML(sp){
         <div class="fcol">${node('No',!L&&!H)}${leaf('bet',['cpfs','thick'],!L&&!H&&a==='bet')}${leaf('check',['thin','sdv','combo','he','le','air'],!L&&!H&&a==='check')}</div></div></div></div></div>`;
   }
   if(sp.mode==='stab'){
-    const big=sp.size==='big', dyn=sp.dyn.dynamic, br=sp.dec.branch, a=sp.dec.act, T=oop.STAB;
+    const big=sp.size==='big', dyn=sp.dec.branch==='dyn'||(sp.dec.branch==='big'&&sp.dyn.dynamic), br=sp.dec.branch, a=sp.dec.act, T=oop.STAB;
     const leaves=(b)=>['xr','xc','xf'].map(x=>leaf(x,T[b][x],br===b&&a===x,b==='big'&&x==='xf'?' <span class="cc dim" title="Air isn\'t on his big-stab chart; it folds">+ air</span>':'')).join('');
     return `<div class="fchart"><div class="ft">Facing a stab on the flop</div>${node('What size did he stab?',true)}
       <div class="fbr"><div class="fcol">${node('Big',big)}${leaves('big')}</div>
@@ -2638,7 +2749,7 @@ function oopChartHTML(sp){
         <div class="fbr"><div class="fcol">${node('Dynamic / wet',!big&&dyn)}${leaves('dyn')}</div><div class="fcol">${node('Static / dry',!big&&!dyn)}${leaves('stat')}</div></div></div></div></div>`;
   }
   const big=sp.size==='big', la=sp.turnLeadAct, fa=sp.turnFacing.act, T=oop.TURN;
-  const facing=(b)=>['xr','xc','xf'].map(x=>{ const cats=b==='small'?(x==='xr'?['combo']:x==='xc'?['thin','sdv','he']:['le','air']):T.big[x];
+  const facing=(b)=>['xr','xc','xf'].map(x=>{ const cats=b==='small'?(x==='xr'?['combo']:x==='xc'?['thin','he']:['sdv','le','air']):T.big[x];
     return leaf(x,cats,(big?b==='big':b==='small')&&la==='check'&&fa===x, b==='small'&&x!=='xr'?' <span class="cc dim">trainer default</span>':''); }).join('');
   return `<div class="fchart"><div class="ft">Turn after check-calling the flop <span class="fine">(rebuilt from the video's walkthrough)</span></div>${node('What size did he stab on the flop?',true)}
     <div class="fbr"><div class="fcol">${node('Small',!big)}${leaf('lead',['cpfs','thick'],!big&&la==='lead')}${node('Check, he bets',!big&&la==='check')}${facing('small')}</div>
@@ -2695,7 +2806,7 @@ function makeSc(key,hand,villain,openSz){
   const c={SB:1,BB:3}; let max=3; sc.steps.forEach(st=>{ if(st.to){ c[st.p]=st.to; max=Math.max(max,st.to);} });
   sc.contrib=c; sc.pot=Object.values(c).reduce((x,y)=>x+y,0); sc.toCall=max-(c[sc.hero]||0); return sc;
 }
-window.__dp={oop, oopOutsSpot, oopNew:()=>oopNew(), oopGet:()=>({spot:oopSpot,qs:oopQs,idx:oopIdx,done:oopDone}), oopSet:(m,t,w,src)=>{oopMode=m;oopTurn=t;oopWalk=w;oopSrc=src;}, oopEnv, oopBuildQs, newSc:(type,hero,focus)=>{ const sv=JSON.stringify(settings); settings.sit={}; settings.sit[type]=true; settings.pos=[hero]; settings.focus=!!focus; const sc=newScenario(); settings=Object.assign(settings,JSON.parse(sv)); return sc; }, setCustomCell:(k,h,c)=>{ const arr=chart(k).split(''); arr[idxOf(h)]=c; custom[k]=arr.join(''); if(custom[k]===base()[k]) delete custom[k]; }, clearCustom:()=>{ for(const k in custom) delete custom[k]; }, isCustomCell, base, eff, wantOf,makeSc,ALL_HANDS,POS,CHART_KEYS,legendFor,explain,options,idxOf,chart,betterThan,notation,chartLabel,pct,
+window.__dp={deal:()=>newScenario(), oopMake:()=>oopMakeSpot(), oop, oopOutsSpot, oopNew:()=>oopNew(), oopGet:()=>({spot:oopSpot,qs:oopQs,idx:oopIdx,done:oopDone}), oopSet:(m,t,w,src)=>{oopMode=m;oopTurn=t;oopWalk=w;oopSrc=src;}, oopEnv, oopBuildQs, newSc:(type,hero,focus)=>{ const sv=JSON.stringify(settings); settings.sit={}; settings.sit[type]=true; settings.pos=[hero]; settings.focus=!!focus; const sc=newScenario(); settings=Object.assign(settings,JSON.parse(sv)); return sc; }, setCustomCell:(k,h,c)=>{ const arr=chart(k).split(''); arr[idxOf(h)]=c; custom[k]=arr.join(''); if(custom[k]===base()[k]) delete custom[k]; }, clearCustom:()=>{ for(const k in custom) delete custom[k]; }, isCustomCell, base, eff, wantOf,makeSc,ALL_HANDS,POS,CHART_KEYS,legendFor,explain,options,idxOf,chart,betterThan,notation,chartLabel,pct,
   sets:{save:()=>saveEdits(), draft:()=>custom, dirty:()=>isDirty(), list:()=>chartSets, active:()=>activeSetId, isOriginal, create:(n,f)=>{ const x=createSet(n,f||ORIGINAL_ID); switchSet(x.id); return x; }, switchTo:switchSet, rename:renameSet, remove:id=>{ deleteSet(id); switchSet(ORIGINAL_ID); }, snapshot:userSnapshot, apply:applyUserSnapshot}};
 
 /* ---------- cloud sign-in (loaded on demand; see cloud.js) ---------- */

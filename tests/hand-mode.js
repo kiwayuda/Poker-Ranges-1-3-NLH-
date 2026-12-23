@@ -6,16 +6,17 @@ await p.goto('http://127.0.0.1:'+srv.address().port+'/');await p.waitForTimeout(
 await p.click('#tab-postflop');await p.click('#oopm-hand');await p.waitForTimeout(300);
 ok((await p.textContent('#oop-qs')).includes('What type of hand'),'hand mode asks the hand-type question');
 ok(await p.evaluate(()=>__dp.oopGet().spot.handDrill===true),'spot is a hand drill');
+const finish=async()=>{for(let i=0;i<3&&!(await p.evaluate(()=>__dp.oopGet().done));i++){const j=await p.evaluate(()=>{const g=__dp.oopGet(),q=g.qs[g.idx];return q.opts.findIndex(o=>o.v===q.ans)+1});await p.keyboard.press(String(j));await p.waitForTimeout(150);}};   // a pair is asked a second question: any draw with it?
 const ans=await p.evaluate(()=>__dp.oopGet().spot.cls.cat); const cats=['cpfs','thick','thin','sdv','combo','he','le','air'];
-const wrongIdx=cats.findIndex(c=>c!==ans); await p.keyboard.press(String(wrongIdx+1)); await p.waitForTimeout(200);
+const sides=await p.evaluate(()=>{const c=__dp.oopGet().spot.cls;return [c.cat,c.made,c.draw]}); const wrongIdx=cats.findIndex(c=>!sides.includes(c)); await p.keyboard.press(String(wrongIdx+1)); await p.waitForTimeout(200); await finish();
 let t=await p.textContent('#oop-qs'); ok(t.includes('What it means')&&t.includes('How the trainer decides'),'feedback explains the type and the rule');
 ok(t.includes('You said'),'wrong answer: says what you picked');
 ok((await p.$$('#oop-qs .hd-row')).length===8,'lists all eight types');
-ok((await p.$$('#oop-qs .hd-row.me')).length===1,'highlights the right type');
+{const n=await p.evaluate(()=>{const c=__dp.oopGet().spot.cls;return c.made&&c.draw?2:1}); ok((await p.$$('#oop-qs .hd-row.me')).length===n,'highlights the right type, or both types for a pair plus a draw');}
 ok(await p.isVisible('#oop-next'),'next button shown');
 await p.keyboard.press('Space'); await p.waitForTimeout(250);
 ok((await p.textContent('#oop-qs')).includes('What type of hand'),'space deals next hand');
-const a2=await p.evaluate(()=>__dp.oopGet().spot.cls.cat); await p.keyboard.press(String(cats.indexOf(a2)+1)); await p.waitForTimeout(200);
+const a2=await p.evaluate(()=>__dp.oopGet().spot.cls.cat); await p.keyboard.press(String(cats.indexOf(a2)+1)); await p.waitForTimeout(200); await finish();
 ok(!(await p.textContent('#oop-qs')).includes('You said'),'right answer has no wrong-pick note');
 ok((await p.textContent('#oop-stat')).includes('2'),'HUD counts hands: '+(await p.textContent('#oop-stat')));
 await p.click('#tab-stats'); await p.waitForTimeout(200);
