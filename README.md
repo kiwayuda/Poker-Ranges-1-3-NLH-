@@ -26,6 +26,7 @@ It also shows the full chart with your hand highlighted.
 - **Keys:** `F` fold · `C` call/limp/check · `1`–`4` raise sizes · `R` raise at the standard size · `Space` (or tap the correct answer again) next hand. Hands never auto-advance, so you can read the explanation first.
 - **Standard sizes:** every preflop spot uses the same live $1/$3 sizes (open $15, 3-bet $45, or $60 from the blinds, 4-bet about $110 to $145) so each chart has one price to be built for. See RANGES.md.
 - **Chart sets (Ranges tab):** the **Original (exploitative)** set is the PokerCoaching.com full preflop charts and is locked. Make your own named sets from it or from each other (a loose *Fish table*, a tight *Shark table*...). Each set stores only the charts you changed. Pick the set you are playing at the top of the Play tab; it is what gets graded. Rename, duplicate or delete sets, and paint charts by tap or drag, by typing a range like `99+, AJs+`, or by group, with Undo. Any hand you change is always graded as you set it.
+- **Pot odds drill (Postflop tab):** he bets; work out the equity you need, the equity you have, and whether to call. Turn draws (with implied odds), all-ins on the flop, and river bluff-catchers.
 - **Hand type drill (Postflop tab):** a flop and your two cards; name the type (can play for stacks, thick value, thin value, showdown value, combo draw, high-equity draw, low-equity draw, air). Each answer explains the rule behind it and lists all eight types with examples. Types you miss come up more often.
 - **Outs drill (Postflop tab):** a flop or turn and your cards; count the cards that make a flush, straight, trips (from a pair) or a full house (or quads), then the chance to hit. Pairing a card, two pair and overcards aren't outs. Every answer shows the out cards and the rule-of-4 math.
 - **Help tab:** a full rundown of every exercise, how to edit charts, and a glossary of terms.
@@ -98,6 +99,7 @@ node tests/explain-sets.js "$PWD/index.html"  # preflop explanations follow the 
 node tests/editor.js "$PWD/index.html"       # chart editor
 node tests/reset-saved.js "$PWD/index.html"    # Reset goes back to the imported/created version of a set
 node tests/tap-again.js "$PWD/index.html"    # tap the right answer again to continue (postflop)
+node tests/pot-odds.js "$PWD/index.html"  # pot odds drill, and nothing covers a card on either table
 node tests/logic-audit.js "$PWD/index.html"  # hand reading, decisions, and the mix of spots and answers
 node tests/hand-mode.js "$PWD/index.html"    # hand type drill
 node tests/outs-mode.js "$PWD/index.html" /tmp && node tests/outs-engine.js "$PWD/index.html"
