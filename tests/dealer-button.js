@@ -13,9 +13,9 @@ for(const w of [390,360,1280]){
   // ---- postflop table
   await p.click('#tab-postflop'); await p.waitForTimeout(200);
   let overlaps=[], n=0, seats=new Set();
-  for(const mode of ['flop','turn','hand','outs']){
+  for(const mode of ['full','outs','odds']){
     await p.click('#oopm-'+mode); await p.waitForTimeout(150);
-    for(let i=0;i<50;i++){
+    for(let i=0;i<66;i++){
       const r=await p.evaluate(h=>{ const hit=eval(h); const D=document.querySelector('.mtable .mdealer'); if(!D) return {none:true};
         const box=e=>{const x=e.getBoundingClientRect(); return {l:x.left,t:x.top,r:x.right,b:x.bottom}}; const d=box(D);
         const things=[...document.querySelectorAll('.mtable .mboard .card, .mtable .mhero .card, .mtable .mpot, .mtable .mchip')].map(e=>[e.className.split(' ')[0],box(e)]);

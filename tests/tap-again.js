@@ -7,13 +7,13 @@ const res=[];const ok=(c,m)=>res.push((c?'PASS ':'FAIL ')+m);
 await p.goto('http://127.0.0.1:'+srv.address().port+'/');await p.waitForTimeout(400);
 await p.click('#tab-postflop');await p.waitForTimeout(200);
 const state=()=>p.evaluate(()=>{const g=__dp.oopGet();return {done:g.done,idx:g.idx,n:g.qs.length,ans:g.qs.map(q=>q.opts.findIndex(o=>o.v===q.ans)),key:JSON.stringify(g.spot&&g.spot.hole)+JSON.stringify(g.spot&&g.spot.board)};});
-for(const m of ['flop','stab','turn','hand','outs']){
+for(const m of ['full','outs','odds']){
   await p.click('#oopm-'+m);await p.waitForTimeout(250);
   await p.evaluate(()=>window.scrollTo(0,0));   // clicking buttons further down earlier can leave the page scrolled
   let st=await state();
   // answer every question wrongly where possible, except the last which we get right or wrong depending on the mode
   let lastBtnY=null, guard=0;
-  while(!st.done&&guard++<8){
+  while(!st.done&&guard++<16){
     const cur=await p.$('#oop-qs .oq.cur .btn'); const y=await p.evaluate(()=>{const bs=[...document.querySelectorAll('#oop-qs .oq.cur .btn')];return Math.round(bs[0].getBoundingClientRect().top);});
     if(st.idx===st.n-1) lastBtnY=y;
     const right=st.ans[st.idx]; await p.keyboard.press(String(right+1)); await p.waitForTimeout(120); st=await state();
@@ -34,7 +34,7 @@ for(const m of ['flop','stab','turn','hand','outs']){
   await p.click('#oop-qs .btn.again'); await p.waitForTimeout(250);
   st2=await state(); ok(!st2.done&&st2.key!==before,`${m}: tapping the right answer again deals the next hand`);
   // and by key
-  const st3=await state(); for(let g=0;g<8&&!(await state()).done;g++){ const s=await state(); await p.keyboard.press(String(s.ans[s.idx]+1)); await p.waitForTimeout(100); }
+  const st3=await state(); for(let g=0;g<16&&!(await state()).done;g++){ const s=await state(); await p.keyboard.press(String(s.ans[s.idx]+1)); await p.waitForTimeout(100); }
   const s4=await state(); const k4=s4.key; await p.keyboard.press(String(s4.ans[s4.n-1]+1)); await p.waitForTimeout(250);
   const s5=await state(); ok(!s5.done&&s5.key!==k4,`${m}: pressing the right answer's number again deals the next hand`);
 }

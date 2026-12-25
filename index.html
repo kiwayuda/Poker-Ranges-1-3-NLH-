@@ -289,7 +289,8 @@ nav.tabs a.guidelink{border-radius:9px;padding:7px 14px;color:var(--ice);font-fa
 .oq{border:1px solid var(--edge);border-radius:12px;padding:10px 12px;background:var(--glass);display:flex;flex-direction:column;gap:8px}
 .oq.cur{border-color:var(--ice)}.oq.ok{border-color:rgba(47,212,164,.45)}.oq.no{border-color:rgba(255,95,126,.5)}
 .oqq{font-weight:600;display:flex;gap:8px;align-items:baseline}.oqq .n{font-family:var(--mono);font-size:11px;color:var(--faint)}
-.oqpre{font-size:13px;color:var(--ice)}
+.oqstrip{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:13px;padding:0 2px 6px}.oqstrip .ok{color:var(--good)}.oqstrip .no{color:var(--bad)}
+.oqpre{font-size:14px;color:var(--ice)} .tag.street{margin:14px 0 8px} .recap{gap:6px}
 .oqres{font-size:13.5px;color:#c9cfee}.oq.ok .oqres b{color:var(--good)}.oq.no .oqres b{color:var(--bad)}
 .oqopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .oqopts.many{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -477,6 +478,8 @@ td.num{font-family:var(--mono);text-align:right}
   .oopopt summary{list-style:none;font-size:0;padding:4px 8px}.oopopt summary::-webkit-details-marker{display:none}
   .oopopt summary::before{content:"\2699";font-size:22px;color:var(--dim)}
   .mtable .mboard.n4 .card.sm{width:clamp(30px,9.2vw,40px);height:clamp(42px,12.8vw,56px)} .mtable .mboard.n5 .card.sm{width:clamp(28px,8vw,34px);height:clamp(40px,11.4vw,48px)} .mtable .mboard.n5 .card.sm .r{font-size:17px} .mtable .mboard.n5 .card.sm .s{font-size:14px}
+  body.fullmode .oqopts.many{gap:6px} body.fullmode .oqopts.many .btn{min-height:38px;font-size:13.5px;padding:4px 6px;line-height:1.15}
+  body.fullmode .oqopts:not(.many) .btn{min-height:50px;font-size:16px} body.fullmode .mtable{height:clamp(188px,27vh,250px)}
   body.handmode #oop-log{display:none}
   body.handmode .oqopts:not(.many) .btn{min-height:48px}
   body.handmode .oqopts.many{gap:6px}
@@ -586,18 +589,14 @@ input,textarea,select{font-size:16px!important}
   <section id="view-postflop" hidden>
     <div class="oopbar">
       <div class="seg" role="group" aria-label="Postflop mode">
-        <button data-oopmode="flop" id="oopm-flop">Flop</button>
-        <button data-oopmode="stab" id="oopm-stab"><span class="x">Facing </span>stab</button>
-        <button data-oopmode="turn" id="oopm-turn">Turn</button>
-        <button data-oopmode="hand" id="oopm-hand">Hand<span class="x"> type</span></button>
+        <button data-oopmode="full" id="oopm-full">Full hand</button>
         <button data-oopmode="outs" id="oopm-outs">Outs</button>
         <button data-oopmode="odds" id="oopm-odds"><span class="x">Pot </span>odds</button>
       </div>
       <details class="oopopt"><summary>Options</summary>
         <div class="setrow"><span class="lbl">Questions</span>
-          <button class="chip" data-oopwalk="speed" id="oopw-speed">Timed: live-table questions</button>
-          <button class="chip" data-oopwalk="full" id="oopw-full">Full: incl. hand type</button>
-          <button class="chip" data-oopwalk="quick" id="oopw-quick">Decision only</button></div>
+          <button class="chip" data-oopwalk="speed" id="oopw-speed">Every read and decision</button>
+          <button class="chip" data-oopwalk="quick" id="oopw-quick">Hand and decisions only</button></div>
         <div class="setrow"><span class="lbl">Hands</span>
           <button class="chip" data-oopsrc="mix" id="oops-mix">Mixed</button>
           <button class="chip" data-oopsrc="video" id="oops-video">His video hands</button>
@@ -713,7 +712,7 @@ input,textarea,select{font-size:16px!important}
         </ol>
         <div class="cards">
           <div class="mini"><b>Play</b><span>Preflop drills.</span></div>
-          <div class="mini"><b>Postflop</b><span>Flowchart drills, timed.</span></div>
+          <div class="mini"><b>Postflop</b><span>Whole hands, outs and pot odds.</span></div>
           <div class="mini"><b>Ranges</b><span>See and edit every chart.</span></div>
           <div class="mini"><b>Stats</b><span>Where you leak.</span></div>
           <div class="mini"><b>Charts ↗</b><span>Table reference, no quiz.</span></div>
@@ -735,13 +734,12 @@ input,textarea,select{font-size:16px!important}
         <h3 id="h-post">Postflop (out of position)</h3>
         <p>Flowcharts from the Hungry Horse video. You act first after the flop.</p>
         <dl>
-          <dt>Flop</dt><dd>Bet or check? Answer a few board questions, then decide.</dd>
-          <dt>Facing stab</dt><dd>You checked, he bet. Raise, call or fold.</dd>
-          <dt>Turn</dt><dd>You called the flop. Lead, check-raise, call or fold.</dd>
-          <dt>Hand type</dt><dd>Name your hand type on a flop. Start here if the types are new.</dd>
+          <dt>Full hand</dt><dd>One hand from the raise to the turn. Name your hand, read the board, then act. What you do on the flop decides what comes next.</dd>
+          <dt>Pay attention</dt><dd>On the turn the earlier bets are off the screen. You'll be asked the pot and how big he bet the flop, because that decides your turn.</dd>
           <dt>Outs</dt><dd>Count the cards that make a flush, straight, trips or full house, then the chance to hit. It shows every out card and the math.</dd>
+          <dt>Odds</dt><dd>He bets. What equity do you need, what do you have, and is it a call?</dd>
         </dl>
-        <p class="small">A 30-second clock keeps you at live-table speed. After each hand the reason shows below. To move on, tap the right answer again (or press its number, or Space). No scrolling.</p>
+        <p class="small">A clock keeps you at live-table speed: 30 seconds a street. After each hand the reason shows below. To move on, tap the right answer again (or press its number, or Space). No scrolling.</p>
 
         <h3 id="h-edit">Chart sets and editing</h3>
         <ol>
@@ -1033,7 +1031,7 @@ function classify(h){
 }
 
 /* ---------- settings ---------- */
-const DEFAULT_SETTINGS={sit:{rfi:true,limp:true,raise:true,squeeze:true,vs3bet:true,vs4bet:true,sblimp:true},pos:POS.slice(),focus:true,auto:true,baseline:'pdf',live:false,nobluff3:false,oopMode:'flop',oopWalk:'speed',oopSrc:'mix',crowd:true};
+const DEFAULT_SETTINGS={sit:{rfi:true,limp:true,raise:true,squeeze:true,vs3bet:true,vs4bet:true,sblimp:true},pos:POS.slice(),focus:true,auto:true,baseline:'pdf',live:false,nobluff3:false,oopMode:'full',oopWalk:'speed',oopSrc:'mix',crowd:true};
 function loadSettings(){ const s=Object.assign({},DEFAULT_SETTINGS,store.get(pk('settings'),{})); s.sit=Object.assign({},DEFAULT_SETTINGS.sit,s.sit||{}); if(!Array.isArray(s.pos)) s.pos=POS.slice(); s.baseline='pdf'; s.live=false; s.nobluff3=false; return s; }
 let settings=loadSettings();
 
@@ -1495,7 +1493,7 @@ function explain(sc, choice){
 
 /* ---------- play loop ---------- */
 let cur=null, answered=false, autoTimer=null, coachAbort=null;
-const BLANK_STATS={hands:0,correct:0,sizeN:0,sizeOk:0,streak:0,best:0,bySit:{},byPos:{},leaks:{loose:0,tight:0,passive:0,aggro:0,size:0},miss:[],oop:{q:{},hands:{flop:[0,0],stab:[0,0],turn:[0,0],hand:[0,0],outs:[0,0],odds:[0,0]},cats:{},streak:0,best:0}};
+const BLANK_STATS={hands:0,correct:0,sizeN:0,sizeOk:0,streak:0,best:0,bySit:{},byPos:{},leaks:{loose:0,tight:0,passive:0,aggro:0,size:0},miss:[],oop:{q:{},hands:{flop:[0,0],stab:[0,0],turn:[0,0],hand:[0,0],outs:[0,0],odds:[0,0],full:[0,0]},cats:{},streak:0,best:0}};
 function loadStats(){ const s=Object.assign(JSON.parse(JSON.stringify(BLANK_STATS)),store.get(pk('stats'),{})); s.leaks=Object.assign({},BLANK_STATS.leaks,s.leaks||{}); delete s.pf;
   s.oop=Object.assign(JSON.parse(JSON.stringify(BLANK_STATS.oop)),s.oop||{}); s.oop.hands=Object.assign({flop:[0,0],stab:[0,0],turn:[0,0]},s.oop.hands||{}); s.oop.q=s.oop.q||{}; return s; }
 function saveStats(){ store.set(pk('stats'),stats); emitSaved('stats'); }
@@ -1910,14 +1908,14 @@ function renderStats(){
   document.getElementById('t-sit').innerHTML=rowsPct(stats.bySit,Object.keys(SIT_NAME),SIT_NAME);
   document.getElementById('t-pos').innerHTML=rowsPct(stats.byPos,POS,null,'Seat');
   const OQ={act:'Flop: bet or check',wet:'Board: wet or dry',dyn:'Board: static or dynamic',stab:'Likely to get stabbed?',spr:'SPR over 15?',cat:'Hand category (flop)',size:'Stab size',btype:'Board type (small stab)',fsize:'Flop stab size (turn)',tcat:'Hand category (turn)',lead:'Turn: lead or check',tact:'Turn: facing the barrel'};
-  const oq=Object.assign({},stats.oop.q); oq.hflop=stats.oop.hands.flop; oq.hstab=stats.oop.hands.stab; oq.hturn=stats.oop.hands.turn; oq.hhand=stats.oop.hands.hand; oq.hodds=stats.oop.hands.odds; oq.houts=stats.oop.hands.outs;
-  const TS=stats.oop.time||{}, QT=stats.oop.qt||{}, MN={flop:'Flop decision',stab:'Facing a stab',turn:'Turn',hand:'Hand type',outs:'Outs',odds:'Pot odds'}, WN={speed:'timed',full:'full',quick:'quick'};
+  const oq=Object.assign({},stats.oop.q); oq.hflop=stats.oop.hands.flop; oq.hstab=stats.oop.hands.stab; oq.hturn=stats.oop.hands.turn; oq.hhand=stats.oop.hands.hand; oq.hodds=stats.oop.hands.odds; oq.hfull=stats.oop.hands.full; oq.houts=stats.oop.hands.outs;
+  const TS=stats.oop.time||{}, QT=stats.oop.qt||{}, MN={full:'Full hand',flop:'Flop decision',stab:'Facing a stab',turn:'Turn',hand:'Hand type',outs:'Outs',odds:'Pot odds'}, WN={speed:'timed',full:'full',quick:'quick'};
   const trow=Object.keys(TS).filter(k=>TS[k].n).map(k=>{ const T=TS[k],[m,w]=k.split(':'), r=(T.recent||[]).slice(-10), l10=r.length?r.reduce((a,b)=>a+b,0)/r.length:0;
     return `<tr><td>${MN[m]} (${WN[w]})</td><td class="num">${T.n}</td><td class="num">${(T.total/T.n/1000).toFixed(1)}s</td><td class="num">${(l10/1000).toFixed(1)}s</td><td class="num">${(T.best/1000).toFixed(1)}s</td></tr>`; }).join('');
-  const qrow=Object.keys(QT).filter(k=>QT[k][0]).map(k=>`<tr><td>${OQ[k]||({hcat:'Hand type',hdraw:'Draw with a pair',outsN:'How many outs',outsP:'Chance to hit',poNeed:'Equity needed',poHave:'Equity you have',poCall:'Call or fold on the price',poLater:'Implied odds'})[k]||k}</td><td class="num">${QT[k][0]}</td><td class="num">${(QT[k][1]/QT[k][0]/1000).toFixed(1)}s</td><td></td><td></td></tr>`).join('');
+  const qrow=Object.keys(QT).filter(k=>QT[k][0]).map(k=>`<tr><td>${OQ[k]||({board:'Reading the board',sact:'Facing a flop bet',tpot:'Turn: pot size',hcat:'Hand type',hdraw:'Draw with a pair',outsN:'How many outs',outsP:'Chance to hit',poNeed:'Equity needed',poHave:'Equity you have',poCall:'Call or fold on the price',poLater:'Implied odds'})[k]||k}</td><td class="num">${QT[k][0]}</td><td class="num">${(QT[k][1]/QT[k][0]/1000).toFixed(1)}s</td><td></td><td></td></tr>`).join('');
   document.getElementById('t-oopt').innerHTML = trow||qrow ? `<tr><th>Decision speed</th><th style="text-align:right">Hands</th><th style="text-align:right">Average</th><th style="text-align:right">Last 10</th><th style="text-align:right">Best</th></tr>${trow}${qrow?`<tr><th>Per question</th><th style="text-align:right">Answers</th><th style="text-align:right">Average</th><th></th><th></th></tr>${qrow}`:''}` : `<tr><td class="empty">Play a few postflop hands to see your speed.</td></tr>`;
   document.getElementById('t-cat').innerHTML=rowsPct(stats.oop.cats||{},OOP_CATS,Object.fromEntries(OOP_CATS.map(k=>[k,oop.CATS[k].name])),'Hand type');
-  document.getElementById('t-oop').innerHTML=rowsPct(oq,['hflop','hstab','hturn','hhand','houts','hodds','poNeed','poHave','poCall','poLater','hcat','hdraw','outsN','outsP','wet','dyn','stab','spr','cat','act','size','btype','tcat','fsize','lead','tact'],Object.assign({hflop:'Hands: flop decision',hstab:'Hands: facing a stab',hturn:'Hands: turn',hhand:'Hands: hand-type drill',houts:'Hands: outs drill',hcat:'Hand type (flop drill)',hdraw:'Draw with a pair',hodds:'Hands: pot odds',poNeed:'Equity needed',poHave:'Equity you have',poCall:'Call or fold on the price',poLater:'Implied odds',outsN:'Outs: how many',outsP:'Outs: chance to hit'},OQ),'Skill');
+  document.getElementById('t-oop').innerHTML=rowsPct(oq,['hfull','hflop','hstab','hturn','hhand','houts','hodds','poNeed','poHave','poCall','poLater','hcat','hdraw','outsN','outsP','board','wet','dyn','stab','spr','cat','act','size','btype','sact','tcat','tpot','fsize','lead','tact'],Object.assign({hflop:'Hands: flop decision',hstab:'Hands: facing a stab',hturn:'Hands: turn',hhand:'Hands: hand-type drill',houts:'Hands: outs drill',hcat:'Hand type on the flop',hdraw:'Draw with a pair',hfull:'Hands: full hand',board:'Reading the board',sact:'Facing a flop bet',tpot:'Turn: pot size',hodds:'Hands: pot odds',poNeed:'Equity needed',poHave:'Equity you have',poCall:'Call or fold on the price',poLater:'Implied odds',outsN:'Outs: how many',outsP:'Outs: chance to hit'},OQ),'Skill');
   const L=stats.leaks, tot=Object.values(L).reduce((a,b)=>a+b,0);
   document.getElementById('t-leak').innerHTML = tot? `<tr><th>Mistake</th><th style="text-align:right">Count</th><th>What it means</th></tr>`+
     [['loose','Too loose','Played a hand the range folds'],['tight','Too tight','Folded a hand the range plays'],['passive','Too passive','Called or limped where the range raises'],['aggro','Too aggressive','Raised where the range calls or limps'],['size','Sizing','Right move, wrong bet size']]
@@ -2207,7 +2205,8 @@ function makeOOP(){
       const hole=pick(combos,r); const board=sample(deckWithout(hole),3,r);
       const c=classify(hole,board); if(want&&want.cat&&c.cat!==want.cat) continue; if(want&&want.both&&!(c.made&&c.draw)) continue;
       if(want&&want.act==='bet'&&c.cat!=='thick'&&(c.cat!=='cpfs'||b.sprHigh)) continue;
-      const w=wetness(board), d=dynamism(board), s=stabLikely(w,d,b.opp);
+      const w=wetness(board); if(want&&(want.act==='bet'||want.likely===false)&&(w.wet?1:0)+OPP[b.opp].adj>=2) continue;
+      const d=dynamism(board), s=stabLikely(w,d,b.opp);
       if(want&&want.likely!==undefined&&s.likely!==want.likely) continue;
       const dec=flopDecision(s.likely,b.sprHigh,c.cat); if(want&&want.act&&dec.act!==want.act) continue;
       return Object.assign(b,{mode:'flop',hole,board,cls:c,wet:w,dyn:d,stab:s,dec});
@@ -2229,7 +2228,9 @@ function makeOOP(){
         tc=classify(hole,tb,{afterBigStabBarrel:size==='big',flopCat:c.cat}); lead=turnLead(size,tc.cat); facing=turnFacing(size,tc);
         if(want.act&&(lead==='lead'?'lead':facing.act)!==want.act) continue;
       } else if(want&&want.act&&size==='big'&&stabDecision(size,false,c).act!==want.act) continue;
-      const w=wetness(board), d=dynamism(board), s=stabLikely(w,d,b.opp);
+      const w=wetness(board), small=size==='small'?(w.wet?[true]:[true,false]).map(x=>stabDecision(size,x,c).act):null;
+      if(small&&(turn?!small.includes('xc'):want&&want.act&&!small.includes(want.act))) continue;
+      const d=dynamism(board), s=stabLikely(w,d,b.opp);
       const fd=flopDecision(s.likely,b.sprHigh,c.cat); if(fd.act!=='check') continue;
       const dec=stabDecision(size,w.wet||d.dynamic,c); if(turn ? dec.act!=='xc' : (want&&want.act&&dec.act!==want.act)) continue;   // the turn lesson starts after you check-called the flop
       const frac = size==='small' ? 0.25+r()*0.2 : 0.6+r()*0.4;
@@ -2376,25 +2377,30 @@ const OOP_LEAF={
   'turn-big-xc':'Check-call thick value, thin value and high-equity draws.',
   'turn-big-xf':'Check-fold showdown value and low-equity draws (and air).',
   'turn-small-xr':'Combo draws check-raise to maximize fold equity against his weak range.',
+  'bet-again':'You bet, he called, and your hand is still strong: keep betting. That is his bet, bet, bet line. Worse hands that called once usually call again. (Trainer default: his chart covers the flop only.)',
+  'bet-slow':'The turn hurt your hand, or it was never strong enough for a big pot. Check: another bet mostly gets called by better hands. (Trainer default: his chart covers the flop only.)',
+  'back-value':'He checked back, so he rarely has a strong hand. Bet for value now: nothing went in on the flop, and he calls with plenty of worse hands. (Trainer default, from his advice to pressure a player who checks back.)',
+  'back-bluff':'He checked back, so his range is weak. Bet: he folds often, and a draw can still get there. (Trainer default, from his advice to pressure a player who checks back.)',
+  'back-check':'He checked back, but you have showdown value: enough to win when it checks down, not enough to get called by worse. Check. (Trainer default.)',
   'turn-small-xc':'Trainer default (the video doesn\'t cover this): thin value and high-equity draws call a turn bet after a small flop stab.',
   'turn-small-xf':'Trainer default (the video doesn\'t cover this): showdown value, low-equity draws and air fold to a turn bet after a small flop stab. He has bet twice now, and against that range ace-high and weak pairs win about 20% of the time but need about 27%.'
 };
-let oopMode='flop', oopTurn=false, oopWalk='speed', oopSrc='mix', oopSpot=null, oopQs=[], oopIdx=0, oopDone=false, oopVidPtr={flop:0,stab:0,turn:0}, oopStarted=false;
+let oopMode='full', oopTurn=false, oopWalk='speed', oopSrc='mix', oopSpot=null, oopQs=[], oopIdx=0, oopDone=false, oopVidPtr={flop:0,stab:0,turn:0}, oopStarted=false;
 /* Decision timer: starts when the hand appears, records each answer's time and the total. Goal: 30 seconds, like a live 1/3 table. */
-const OOP_GOAL=30;
+const OOP_GOAL=30, oopGoal=()=>OOP_GOAL*(oopSpot&&oopSpot.full&&oopSpot.turnBoard?2:1);
 let oopT0=0, oopQT0=0, oopClockInt=null, oopVerdict='';
 const oopNow=()=> (typeof performance!=='undefined'?performance.now():Date.now());
 const oopSec=ms=>(ms/1000).toFixed(1)+'s';
 function oopClockTick(){ const el=document.getElementById('oop-clock'); if(!el) return; const t=(oopNow()-oopT0)/1000;
-  el.textContent=t.toFixed(1)+'s'; el.className='oop-clock '+(t<OOP_GOAL*0.66?'good':t<OOP_GOAL?'warn':'bad'); }
+  el.textContent=t.toFixed(1)+'s'; el.className='oop-clock '+(t<oopGoal()*0.66?'good':t<oopGoal()?'warn':'bad'); }
 function oopClockStart(){ oopT0=oopNow(); oopQT0=oopT0; clearInterval(oopClockInt); oopClockTick(); oopClockInt=setInterval(oopClockTick,100); }
 function oopClockStop(){ clearInterval(oopClockInt); oopClockInt=null; oopClockTick(); }
 function oopTimeStats(){ const s=oopStats(); if(!s.time) s.time={}; if(!s.qt) s.qt={}; return s; }
 function oopCard(c,cls){ return cardHTML({r:12-(c>>2), s:'shdc'[c&3]},cls); }
 const oopPct=x=>Math.round(x*100)+'%';
-function oopStats(){ if(!stats.oop) stats.oop={q:{},hands:{flop:[0,0],stab:[0,0],turn:[0,0],hand:[0,0],outs:[0,0],odds:[0,0]},cats:{},streak:0,best:0}; return stats.oop; }
+function oopStats(){ if(!stats.oop) stats.oop={q:{},hands:{flop:[0,0],stab:[0,0],turn:[0,0],hand:[0,0],outs:[0,0],odds:[0,0],full:[0,0]},cats:{},streak:0,best:0}; return stats.oop; }
 function oopMark(key,ok){ const s=oopStats(); s.q[key]=s.q[key]||[0,0]; s.q[key][0]++; if(ok) s.q[key][1]++; }
-function oopHUD(){ const s=oopStats(), m=oopSpot?(oopSpot.oddsDrill?'odds':oopSpot.handDrill?'hand':oopSpot.outsDrill?'outs':oopSpot.mode):(oopMode==='stab'&&oopTurn?'turn':oopMode), h=s.hands[m]||[0,0];
+function oopHUD(){ const s=oopStats(), m=oopSpot?(oopSpot.full?'full':oopSpot.oddsDrill?'odds':oopSpot.handDrill?'hand':oopSpot.outsDrill?'outs':oopSpot.mode):(oopMode==='stab'&&oopTurn?'turn':oopMode), h=s.hands[m]||[0,0];
   const T=(s.time||{})[m+':'+(m==='hand'||m==='outs'||m==='odds'?'speed':oopWalk)], r=T&&T.recent&&T.recent.length?T.recent.slice(-10):null;
   const el=document.getElementById('oop-stat'); if(!el) return;
   el.innerHTML=`<span><b>${h[0]}</b> hands</span><span><b>${h[0]?Math.round(h[1]/h[0]*100)+'%':'–'}</b> right</span><span>avg <b>${T&&T.n?oopSec(T.total/T.n):'–'}</b></span><span>last 10 <b>${r?oopSec(r.reduce((a,b)=>a+b,0)/r.length):'–'}</b></span><span>streak <b>${s.streak}</b></span>`; }
@@ -2405,6 +2411,7 @@ function oopSync(){
 }
 function oopMakeSpot(){
   if(oopMode==='hand') return oopHandSpot();
+  if(oopMode==='full') return oopFullSpot();
   if(oopMode==='outs') return oopOutsSpot();
   if(oopMode==='odds') return oopOddsSpot();
   const m = oopMode==='stab'&&oopTurn ? 'turn' : oopMode;
@@ -2597,8 +2604,101 @@ function oopOddsHTML(sp){
   t+=`<div class="hd-list"><div class="hd-row"><b>Worth memorizing</b><span>¼ pot 17% · ⅓ pot 20% · ½ pot 25% · ⅔ pot 29% · ¾ pot 30% · pot 33% · 1½ pot 38% · 2× pot 40%</span></div></div></div>`;
   return t;
 }
+/* ================= THE FULL HAND =================
+   One hand from the raise to the turn. Your hand comes first, then the board, then the decision, and what happens next follows from it:
+     check, he stabs     -> raise or fold ends it; a call goes to the turn, where his flop size decides what you do
+     bet, he calls       -> the turn: keep betting or slow down
+     check, he checks    -> the turn: his range is weak
+   If you pick a wrong action you are told, and the hand carries on down the right line. */
+function oopStage(){ const q=oopQs[Math.min(oopIdx,oopQs.length-1)]; return q&&q.stage||'f1'; }
+const oopFive=v=>Math.max(5,Math.round(v/5)*5);
+function oopAddTurn(sp){   // a turn card for the lines that have no stab
+  const dead=sp.hole.concat(sp.board); let c; do{ c=rnd(52); }while(dead.includes(c));
+  sp.turnCard=c; sp.turnBoard=sp.board.concat([c]); sp.flopCls=sp.cls; sp.turnCls=oop.classify(sp.hole,sp.turnBoard,{flopCat:sp.cls.cat}); sp.pot2=sp.pot+2*sp.flopIn; return sp;
+}
+/* Trainer defaults: his chart stops at "bet, bet, bet" and "you can pressure him later". */
+const oopAfterBet=c=>['cpfs','thick'].includes(c.cat)?'lead':'check';
+const oopAfterCheck=c=>c.cat==='sdv'?'check':'lead';
+function oopFullSpot(){
+  const x=Math.random(), vid=oopSrc==='video'||(oopSrc==='mix'&&Math.random()<.2);
+  if(vid){ const v=oop.VIDEO[(oopVidPtr.full=(oopVidPtr.full===undefined?rnd(oop.VIDEO.length):oopVidPtr.full+1))%oop.VIDEO.length], sp=oop.videoSpot(v.id);
+    sp.full=true; sp.line=v.mode==='flop'?'end':v.mode==='stab'?'stab':'turn'; if(v.mode==='flop') sp.flopDec=sp.dec; sp.flopIn=v.mode==='turn'?sp.stabAmt:0; return sp; }
+  const seed=()=>(Math.random()*2**31)|0, size=Math.random()<.5?'small':'big';
+  const slow=Math.random()<.4; let tries=0;            // some turns should tell you to stop betting
+  for(let t=0;t<40;t++){ let sp;
+    if(x<.18){ sp=oop.stabSpot(oopEnv,seed(),{act:'xr',cat:pick(size==='big'?['cpfs','combo']:['cpfs','combo','thick','he','le']),size}); if(sp) sp.line='stab'; }
+    else if(x<.32){ sp=oop.stabSpot(oopEnv,seed(),{act:'xf',size}); if(sp) sp.line='stab'; }
+    else if(x<.66){ const y=Math.random(); sp=oop.stabSpot(oopEnv,seed(),Math.random()<.2?{turn:true,both:true,size}:y<.24?{turn:true,act:'lead',size:'small'}:{turn:true,act:y<.48?'xr':y<.76?'xc':'xf',size}); if(sp){ sp.line='turn'; sp.flopIn=sp.stabAmt; } }
+    else if(x<.84){ sp=oop.flopSpot(oopEnv,seed(),{act:'bet'}); if(sp){ sp.line='bet'; sp.flopDec=sp.dec; sp.flopIn=oopFive(sp.pot*(.5+Math.random()*.25)); oopAddTurn(sp); if(slow&&tries++<4&&oopAfterBet(sp.turnCls)!=='check') sp=null; } }
+    else { sp=oop.flopSpot(oopEnv,seed(),{act:'check',likely:false,cat:Math.random()<.45?'sdv':pick(['thin','air','le','he'])}); if(sp){ sp.line='back'; sp.flopDec=sp.dec; sp.flopIn=0; oopAddTurn(sp); } }
+    if(sp){ sp.full=true; if(sp.flopIn===undefined) sp.flopIn=0; if(sp.turnBoard&&!sp.flopCls) sp.flopCls=sp.cls; return sp; } }
+  return null;
+}
+function oopHandQs(c,stage,key,q){ return {key,stage,q,opts:oopCatOpts(),ans:c.cat,alt:oopSides(c),why:c.why}; }
+function oopFullQs(sp){
+  const qs=[], all=oopWalk!=='quick', add=(stage,o)=>qs.push(Object.assign({stage},o)), c=sp.cls, W=sp.wet.wet, D=sp.dyn.dynamic;
+  const bd=(w,d)=>(w?'Wet':'Dry')+', '+(d?'dynamic':'static'), T=sp.turnCls, he=sp.vseat;
+  // ---- flop: your hand first
+  qs.push(oopHandQs(c,'f1','hcat','What do you have?'));
+  if(all&&c.pair&&c.made) add('f1',{key:'hdraw',q:'Any draw to go with the pair?',opts:[{v:'none',t:'No draw'},{v:'le',t:'Low-equity draw'},{v:'he',t:'High-equity draw'},{v:'combo',t:'Combo draw'}],ans:c.draw||'none',why:c.why});
+  if(all){
+    add('f1',{key:'board',q:'Read the board.',opts:[[false,false],[false,true],[true,false],[true,true]].map(([w,d])=>({v:+w+''+ +d,t:bd(w,d)})),ans:+W+''+ +D,why:sp.wet.why+' '+sp.dyn.why});
+    add('f1',{key:'stab',q:'Will he stab if you check?',opts:[{v:true,t:'Yes'},{v:false,t:'No'}],ans:sp.stab.likely,why:sp.stab.why});
+    if(!sp.stab.likely) add('f1',{key:'spr',q:'SPR over 15?',opts:[{v:true,t:'Yes'},{v:false,t:'No'}],ans:sp.sprHigh,why:oopSprWhy(sp)});
+  }
+  const leaf=sp.flopDec.leaf==='deep-check'&&c.cat==='cpfs'?'deep-check-cpfs':sp.flopDec.leaf;
+  if(!(sp.video&&sp.line!=='end'&&sp.flopDec.act!=='check')) add('f1',{key:'act',final:true,q:'You act first. Bet or check?',opts:[{v:'bet',t:'Bet'},{v:'check',t:'Check'}],ans:sp.flopDec.act,why:OOP_LEAF[leaf]});
+  if(sp.line==='end') return qs;
+  // ---- facing his bet on the flop
+  if(sp.line==='stab'||sp.line==='turn'){
+    const pre=`You check. ${he} bets <b>$${sp.stabAmt}</b> into $${sp.pot}.`;
+    if(all) add('f2',{key:'size',pre,q:'Small or big bet?',opts:[{v:'small',t:'Small (under ½ pot)'},{v:'big',t:'Big (over ½ pot)'}],ans:sp.size,why:`$${sp.stabAmt} into $${sp.pot} is ${oopPct(sp.stabFrac)} of the pot.`});
+    if(!(sp.video&&sp.line==='turn'&&sp.dec.act!=='xc')) add('f2',{key:'sact',final:true,pre,q:'Your move?',opts:[{v:'xr',t:'Raise'},{v:'xc',t:'Call'},{v:'xf',t:'Fold'}],ans:sp.dec.act,why:oopActWhy(OOP_LEAF[sp.dec.branch+'-'+sp.dec.act],sp.dec)});
+    if(sp.line==='stab') return qs;
+  }
+  // ---- turn: hand again, then what you should have been keeping track of, then the decision
+  const how=sp.line==='turn'?'You called his flop bet.':sp.line==='bet'?`You bet the flop and ${he} called.`:`The flop went check, check.`, pre=`<b>Turn.</b> ${how}`;
+  qs.push(Object.assign(oopHandQs(T,'t1','tcat','What do you have now?'),{pre,hidePot:all}));
+  if(all){
+    const P=sp.pot2, f=sp.flopIn, w=[]; [f?P-f:P*2,sp.pot===P?P+sp.open:sp.pot,P+f,P+sp.open,P-sp.open,P+20,P+35].forEach(v=>{ if(w.length<3&&v>0&&Math.abs(v-P)>=4&&w.every(x=>Math.abs(x-v)>=4)) w.push(v); });
+    add('t1',{key:'tpot',hidePot:true,q:'How big is the pot?',opts:[P].concat(w).sort((a,b)=>a-b).map(v=>({v,t:'$'+v})),ans:P,why:`Flop pot $${sp.pot}${sp.video?'':` ($${sp.open} from each of you plus the blinds)`}${f?`, plus $${f} each on the flop`:', and no money went in on the flop'}: $${P}.`});
+    if(sp.line==='turn') add('t1',{key:'fsize',q:'What was his flop bet?',opts:[{v:'small',t:'Small'},{v:'big',t:'Big'}],ans:sp.size,why:`He bet $${sp.stabAmt} into $${sp.pot} (${oopPct(sp.stabFrac)}). Players put too many strong hands in the big size and too many weak ones in the small size, so his flop size decides your turn.`});
+  }
+  const lead=sp.line==='turn'?sp.turnLeadAct:sp.line==='bet'?oopAfterBet(T):oopAfterCheck(T);
+  const lw=sp.line==='bet'?(lead==='lead'?OOP_LEAF['bet-again']:OOP_LEAF['bet-slow']):sp.line==='back'?OOP_LEAF[lead==='check'?'back-check':['cpfs','thick','thin'].includes(T.cat)?'back-value':'back-bluff']
+    :lead==='lead'?OOP_LEAF['turn-lead']:sp.size==='big'?OOP_LEAF['turn-check-big']:T.cat==='combo'?OOP_LEAF['turn-check-combo']:OOP_LEAF['turn-check-small'];
+  add('t1',{key:'lead',final:true,q:'You act first. Bet or check?',opts:[{v:'lead',t:'Bet'},{v:'check',t:'Check'}],ans:lead,why:lw});
+  if(sp.line==='turn'&&lead==='check') add('t2',{key:'tact',final:true,pre:`You check. ${he} bets <b>$${sp.barrel}</b>.`,q:'Your move?',opts:[{v:'xr',t:'Raise'},{v:'xc',t:'Call'},{v:'xf',t:'Fold'}],ans:sp.turnFacing.act,why:oopActWhy(OOP_LEAF[`turn-${sp.size}-${sp.turnFacing.act}`],sp.turnFacing)+oopRiverNeed(sp)});
+  return qs;
+}
+/* While you play, only the current street is written out: earlier bets are yours to remember. Everything shows once the hand is over. */
+function oopFullLog(sp,mini,recap){
+  const g=oopStage(), row=(w,t,h)=>`<div class="row${h?' h':''}"><span class="who">${w}</span><span class="what">${t}</span></div>`, he=sp.vseat, out=[];
+  const pre=row('Pre',`<b>You</b> (${sp.seat}) open $${sp.open} · <b>${he}</b> calls · blinds fold`);
+  if(recap){
+    out.push(pre); const f=sp.line==='end'?'':sp.line==='back'?`check, check`:sp.line==='bet'?`you bet $${sp.flopIn} · ${he} calls`:`you check · ${he} bets $${sp.stabAmt}${sp.line==='turn'?' · you call':''}`;
+    out.push(row('Flop',mini(sp.board)+`pot $${sp.pot}${f?' · '+f:''}`));
+    if(sp.turnBoard) out.push(row('Turn',mini([sp.turnCard])+`pot $${sp.pot2}${g==='t2'?` · you check · ${he} bets $${sp.barrel}`:''}`));
+    return out.join(''); }
+  if(g[0]==='f') return pre+(g==='f2'?row('Flop',`you check · <b>${he} bets $${sp.stabAmt}</b>`,1):row('Flop','<b>you act first</b>',1));
+  return row('Turn',(g==='t2'?`you check · <b>${he} bets $${sp.barrel}</b>`:'<b>you act first</b>'),1);
+}
+function oopFullHTML(sp){
+  const name={f1:'Flop',f2:'Flop: he bets',t1:'Turn',t2:'Turn: he bets'}; let h=(oopVerdict||''), st='';
+  oopQs.forEach(q=>{ if(!q.res) return; const pickT=q.opts.find(o=>o.v===q.res.pick).t; let a=q.opts.find(o=>o.v===q.ans).t; if(q.key==='hcat') a=oopCatName(sp.cls); if(q.key==='tcat') a=oopCatName(sp.turnCls);
+    if(q.stage!==st){ if(st) h+='</div>'; st=q.stage; h+=`<div class="tag street">${name[st]}</div><div class="path">`; }
+    const dup=q.key==='hdraw';
+    h+=`<div class="pstep ${q.res.ok?'ok':'no'}${q.final?' final':''}"><div class="pdot">${q.res.ok?'✓':'✗'}</div><div class="pbody"><div class="pq">${q.q}<span class="pa">${a}</span>${q.res.ok?'':`<span class="pyou">you: ${pickT}</span>`}</div>${dup?'':`<div class="pwhy">${q.why}${!q.res.ok&&(q.key==='hcat'||q.key==='tcat')?' '+oopMixTip(q.ans,q.res.pick):''}</div>`}</div></div>`; });
+  h+='</div>'; const mini=cs=>`<span class="mini">${cs.map(c=>oopCard(c,'xs')).join('')}</span>`;
+  h=(oopVerdict||'')+`<div class="tag street">The hand</div><div class="log recap">${oopFullLog(sp,mini,true)}</div>`+h.slice((oopVerdict||'').length);
+  const charts=[oopChartHTML(Object.assign({},sp,{mode:'flop',dec:sp.flopDec}))];
+  if(sp.line==='stab'||sp.line==='turn') charts.push(oopChartHTML(Object.assign({},sp,{mode:'stab'})));
+  if(sp.line==='turn') charts.push(oopChartHTML(Object.assign({},sp,{mode:'turn'})));
+  return h+`<details class="fullchart"><summary>The flowcharts for this hand</summary>${charts.join('')}</details>`;
+}
 function oopCatOpts(){ return OOP_CATS.map(k=>({v:k,t:oop.CATS[k].name})); }
 function oopBuildQs(sp){
+  if(sp.full) return oopFullQs(sp);
   if(sp.oddsDrill) return oopOddsQs(sp);
   if(sp.outsDrill) return oopOutsQs(sp);
   if(sp.handDrill){ const c=sp.cls, sides=oopSides(c), qs=[{key:'hcat',final:true,q:'What type of hand is this on the flop?',opts:oopCatOpts(),ans:c.cat,alt:sides,why:c.why+' '+OOP_CAT_GUIDE[c.cat].rule}];
@@ -2670,6 +2770,8 @@ function oopDynWetWhy(sp){
 }
 const OOP_POS=['UTG','UTG+1','UTG+2','LJ','HJ','CO','BTN','SB','BB'];
 function oopState(sp){
+  if(sp.full){ const g=oopStage(), T=g[0]==='t', b0=sp.video?0:sp.open, put=T?sp.flopIn:0, vb=g==='f2'?sp.stabAmt:g==='t2'?sp.barrel:0, q=oopQs[oopIdx];
+    return {pot:T?sp.pot2:sp.pot,hidePot:!oopDone&&!!(q&&q.hidePot),vBet:vb,vBehind:sp.villStack-b0-put-vb,hBehind:sp.heroStack-b0-put,board:T?sp.turnBoard:sp.board}; }
   if(sp.oddsDrill) return {pot:sp.pot,vBet:sp.bet,vBehind:sp.behind,hBehind:sp.behind+sp.bet+(sp.allin?sp.cover:0),board:sp.board};
   // what's on the table right now: street, pot (before the current bet), his current bet, stacks behind
   const turnBarrel = sp.mode==='turn' && oopQs[oopIdx] && oopQs[oopIdx].key==='tact';
@@ -2688,15 +2790,16 @@ function oopTableHTML(sp){
     const k=(pi-hi+9)%9, ang=(90+k*40)*Math.PI/180, x=50+46*Math.cos(ang), y=50+44*Math.sin(ang);
     const hero=p===sp.seat, vill=p===sp.vseat, live=hero||vill;
     const sub = hero ? `you · $${st.hBehind}` : vill ? `$${st.vBehind}` : 'fold';
-    seats+=`<div class="ms${hero?' hero':vill?' vill':' out'}" style="left:${x}%;top:${y}%"><b>${p}</b><span>${sub}</span>${p==='BTN'?'<i class="mdealer" title="Dealer button">D</i>':''}${vill&&!sp.handDrill&&!sp.outsDrill&&!sp.oddsDrill?`<i class="badge t-${sp.opp}">${sp.opp}</i>`:''}</div>`;
+    seats+=`<div class="ms${hero?' hero':vill?' vill':' out'}" style="left:${x}%;top:${y}%"><b>${p}</b><span>${sub}</span>${p==='BTN'?'<i class="mdealer" title="Dealer button">D</i>':''}${vill&&!sp.handDrill&&!sp.outsDrill&&!sp.oddsDrill&&!sp.full?`<i class="badge t-${sp.opp}">${sp.opp}</i>`:''}</div>`;
     if(vill && st.vBet) seats+=`<div class="mchip" style="left:${50+27*Math.cos(ang)}%;top:${50+25*Math.sin(ang)}%">$${st.vBet}</div>`;
   });
-  const center=`<div class="mcenter"><div class="mboard n${st.board.length}" id="oop-board">${st.board.map(c=>oopCard(c,'sm')).join('')}</div><div class="mpot">Pot $${st.pot}</div></div>`;
+  const center=`<div class="mcenter"><div class="mboard n${st.board.length}" id="oop-board">${st.board.map(c=>oopCard(c,'sm')).join('')}</div><div class="mpot">Pot ${st.hidePot?'?':'$'+st.pot}</div></div>`;
   const heroCards=`<div class="mhero" id="oop-hero">${sp.hole.map(c=>oopCard(c,'sm')).join('')}</div>`;
   return `<div class="mtable">${center}${seats}${heroCards}</div>`;
 }
 function oopLogHTML(sp){
   const mini=cs=>`<span class="mini">${cs.map(c=>oopCard(c,'xs')).join('')}</span>`;
+  if(sp.full) return oopFullLog(sp,mini);
   const rows=[sp.bbDefend ? `<div class="row"><span class="who">Pre</span><span class="what"><b>${sp.vseat}</b> opens $${sp.open} · <b>You</b> (BB) call · others fold</span></div>` : `<div class="row"><span class="who">Pre</span><span class="what"><b>You</b> (${sp.seat}) open $${sp.open} · <b>${sp.vseat}</b> calls · blinds fold</span></div>`];
   if(sp.mode==='flop') rows.push(`<div class="row h"><span class="who">Flop</span><span class="what">${mini(sp.board)}pot $${sp.pot} · <b>you act first</b></span></div>`);
   else if(sp.mode==='stab') rows.push(`<div class="row h"><span class="who">Flop</span><span class="what">${mini(sp.board)}you check · <b>${sp.vseat} bets $${sp.stabAmt}</b> into $${sp.pot}</span></div>`);
@@ -2719,9 +2822,9 @@ function oopRenderTable(){ const sp=oopSpot; if(!sp) return; document.getElement
 function oopRender(){
   const sp=oopSpot, fb=document.getElementById('oop-feedback'); fb.hidden=true; fb.innerHTML='';
   if(!sp){ document.getElementById('oop-log').textContent='Could not build a spot. Try again.'; return; }
-  const modeName=sp.oddsDrill?(sp.kind==='river'?'Pot odds · catching a bluff':sp.allin?'Pot odds · he is all-in':'Pot odds · one card to come'):sp.outsDrill?(sp.turnDrill?'Outs · one card to come':'Outs · two cards to come'):sp.handDrill?'Hand type · name what you have':sp.mode==='flop'?'Flop · your decision':sp.mode==='stab'?'Facing a stab':'Turn after calling';
+  const modeName=sp.full?`vs ${sp.opp==='typical'?'a typical':sp.opp==='passive'?'a passive':'an aggressive'} player`:sp.oddsDrill?(sp.kind==='river'?'Pot odds · catching a bluff':sp.allin?'Pot odds · he is all-in':'Pot odds · one card to come'):sp.outsDrill?(sp.turnDrill?'Outs · one card to come':'Outs · two cards to come'):sp.handDrill?'Hand type · name what you have':sp.mode==='flop'?'Flop · your decision':sp.mode==='stab'?'Facing a stab':'Turn after calling';
   document.getElementById('oop-eyebrow').textContent=`${modeName}${sp.video?' · video hand':''}`;
-  document.body.classList.toggle('handmode',!!(sp.handDrill||sp.outsDrill||sp.oddsDrill));
+  document.body.classList.toggle('fullmode',!!sp.full); document.body.classList.toggle('handmode',!!(sp.handDrill||sp.outsDrill||sp.oddsDrill));
   oopRenderTable(); oopRenderQs(); oopClockStart();
 }
 function handWordsFromCards(h){ const r=h.map(c=>c>>2).sort((a,b)=>b-a), nm=['Deuce','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Jack','Queen','King','Ace'];
@@ -2730,8 +2833,10 @@ function oopBtnClass(q,o){ return q.final?(o.v==='bet'||o.v==='lead'||o.v==='xr'
 function oopRenderQs(){
   const wrap=document.getElementById('oop-qs'); let html='';
   const last=oopQs.length-1;
+  let strip=''; const nowSt=oopSpot.full?oopStage()[0]:'';
+  if(nowSt==='t'){ const f=oopQs.filter(q=>q.stage[0]==='f'&&q.res), k=f.filter(q=>q.res.ok).length; strip+=`<span class="${k===f.length?'ok':'no'}">Flop ${k}/${f.length}</span>`; }
   oopQs.forEach((q,i)=>{
-    if(i>oopIdx) return;
+    if(i>oopIdx||(nowSt==='t'&&q.stage[0]==='f')) return;
     const cur = i===oopIdx && !oopDone, doneLast = oopDone && i===last;
     if(cur||doneLast){
       html+=`<div class="${cur?'oq cur':'oq fin '+(q.res&&q.res.ok?'ok':'no')}">`+(q.pre?`<div class="oqpre">${q.pre}</div>`:'')+`<div class="oqq">${q.q}</div><div class="oqopts${q.opts.length>4?' many':''}">`+
@@ -2741,9 +2846,12 @@ function oopRenderQs(){
       return;
     }
     if(!q.res) return;
+    if(oopSpot.full){ const t=q.key==='hcat'?oopCatName(oopSpot.cls):q.key==='tcat'?oopCatName(oopSpot.turnCls):q.key==='hdraw'?'':q.key==='stab'?(q.ans?'He will stab':'No stab'):q.key==='spr'?'SPR '+(q.ans?'over':'under')+' 15':q.key==='tpot'?'Pot $'+q.ans:q.key==='fsize'?'Flop bet '+q.ans:q.opts.find(o=>o.v===q.ans).t.replace(/ \(.*/,'');
+      if(t||!q.res.ok) strip+=`<span class="${q.res.ok?'ok':'no'}">${q.res.ok?'✓':'✗'} ${t||'Draw: '+q.opts.find(o=>o.v===q.ans).t.toLowerCase()}</span>`; return; }
     const pick=q.opts.find(o=>o.v===q.res.pick).t, ans=q.opts.find(o=>o.v===q.ans).t;
     html+=`<div class="oqline ${q.res.ok?'ok':'no'}"><span>${q.res.ok?'✓':'✗'} ${q.q.replace(/\?$/,'')}: <b>${pick}</b>${q.res.ok?'':` → ${ans}`}</span><span class="qt">${oopSec(q.time)}</span></div>`;
   });
+  if(strip) html=`<div class="oqstrip">${strip}</div>`+html;
   if(oopDone) html+=oopPathHTML(oopSpot);
   wrap.innerHTML=html; oopRenderTable();
 }
@@ -2785,6 +2893,7 @@ function oopBranch(sp){
 }
 function oopPathHTML(sp){
   if(sp.handDrill) return oopHandHTML(sp);
+  if(sp.full) return oopFullHTML(sp);
   if(sp.oddsDrill) return oopOddsHTML(sp);
   if(sp.outsDrill) return oopOutsHTML(sp);
   const steps=oopPath(sp), byKey={}; oopQs.forEach(q=>byKey[q.key]=q);
@@ -2802,7 +2911,7 @@ function oopAnswer(j){
   if(oopDone){ const lq=oopQs[oopQs.length-1], lo=lq&&lq.opts[j]; if(lo&&lo.v===lq.ans) oopNew(); return; } const q=oopQs[oopIdx]; const o=q.opts[j]; if(!o) return;
   const now=oopNow(); q.time=now-oopQT0; oopQT0=now;
   q.res={pick:o.v, ok:oopRight(q,o.v)}; oopMark(q.key,q.res.ok);
-  if(oopSpot.handDrill){ const st=oopStats(); st.cats=st.cats||{}; const ck=oopSpot.cls.cat; if(q.key==='hcat') st.cats[ck]=st.cats[ck]||[0,0], st.cats[ck][0]++, st.cats[ck][1]+=q.res.ok?1:0; }
+  if(oopSpot.handDrill||oopSpot.full){ const st=oopStats(); st.cats=st.cats||{}; const ck=oopSpot.cls.cat; if(q.key==='hcat') st.cats[ck]=st.cats[ck]||[0,0], st.cats[ck][0]++, st.cats[ck][1]+=q.res.ok?1:0; }
   const ts=oopTimeStats(); ts.qt[q.key]=ts.qt[q.key]||[0,0]; ts.qt[q.key][0]++; ts.qt[q.key][1]+=q.time;
   oopIdx++;
   if(oopIdx>=oopQs.length){ oopDone=true; oopFinish(); }
@@ -2811,18 +2920,18 @@ function oopAnswer(j){
 function oopFinish(){
   oopClockStop();
   const sp=oopSpot, s=oopTimeStats(), finals=oopQs.filter(q=>q.final), ok=finals.every(q=>q.res&&q.res.ok);
-  const mk=sp.oddsDrill?'odds':sp.handDrill?'hand':sp.outsDrill?'outs':sp.mode, total=oopNow()-oopT0, tk=mk+':'+(sp.handDrill||sp.outsDrill||sp.oddsDrill?'speed':oopWalk); const T=s.time[tk]=s.time[tk]||{n:0,total:0,best:null,recent:[]};
+  const mk=sp.full?'full':sp.oddsDrill?'odds':sp.handDrill?'hand':sp.outsDrill?'outs':sp.mode, total=oopNow()-oopT0, tk=mk+':'+(sp.handDrill||sp.outsDrill||sp.oddsDrill?'speed':oopWalk); const T=s.time[tk]=s.time[tk]||{n:0,total:0,best:null,recent:[]};
   const prevAvg=T.n?T.total/T.n:null; T.n++; T.total+=total; T.best=T.best===null?total:Math.min(T.best,total); T.recent=(T.recent||[]).concat([Math.round(total)]).slice(-20);
   if(ok){ T.okN=(T.okN||0)+1; T.okTotal=(T.okTotal||0)+total; }
   s.hands[mk]=s.hands[mk]||[0,0]; s.hands[mk][0]++; if(ok){ s.hands[mk][1]++; s.streak++; s.best=Math.max(s.best,s.streak); } else s.streak=0;
   const steps=oopQs.filter(q=>!q.final), stepsOk=steps.filter(q=>q.res.ok).length;
   const fb=document.getElementById('oop-feedback');
-  const secs=total/1000, cls=secs<OOP_GOAL*0.66?'good':secs<OOP_GOAL?'warn':'bad';
+  const secs=total/1000, G=oopGoal(), cls=secs<G*0.66?'good':secs<G?'warn':'bad';
   let html=`<div class="verdict"><span class="pill ${ok?'ok':'no'}">${ok?'Correct':'Mistake'}</span><span class="what">${sp.oddsDrill?oopOddsHead(sp):sp.handDrill?oopCatName(sp.cls):finals.map(q=>q.opts.find(o=>o.v===q.ans).t).join(', then ')}${steps.length?` · ${stepsOk}/${steps.length} reads right`:''}</span></div>`+
-    `<div class="timeline"><span class="tbig ${cls}">${oopSec(total)}</span><span>${secs<=OOP_GOAL?`inside the ${OOP_GOAL}s you'd have at the table`:`over the ${OOP_GOAL}s you'd have at the table`}${prevAvg!==null?` · your average ${oopSec(prevAvg)}${total<prevAvg?' (faster)':''}`:''} · best ${oopSec(T.best)}</span></div>`;
+    `<div class="timeline"><span class="tbig ${cls}">${oopSec(total)}</span><span>${secs<=G?`inside the ${G}s you'd have at the table`:`over the ${G}s you'd have at the table`}${prevAvg!==null?` · your average ${oopSec(prevAvg)}${total<prevAvg?' (faster)':''}`:''} · best ${oopSec(T.best)}</span></div>`;
   if(sp.video) html+=`<div class="tag">From the video</div><p>${sp.note}</p>`;
-  if(!sp.handDrill&&!sp.outsDrill&&!sp.oddsDrill) html+=`<details class="fullchart"><summary>Full flowchart</summary>${oopChartHTML(sp)}</details>`;
-  if(sp.mode==='turn' && sp.video && sp.id==='t4') html+=`<p class="fine">Note: his facing-a-stab chart folds showdown value to a big stab, but in this example he called the flop with ace-four of clubs. The lesson here is the turn.</p>`;
+  if(!sp.handDrill&&!sp.outsDrill&&!sp.oddsDrill&&!sp.full) html+=`<details class="fullchart"><summary>Full flowchart</summary>${oopChartHTML(sp)}</details>`;
+  if(sp.turnBoard && sp.video && sp.id==='t4') html+=`<p class="fine">Note: his facing-a-stab chart folds showdown value to a big stab, but in this example he called the flop with ace-four of clubs. The lesson here is the turn.</p>`;
   html+=`<div class="fbrow"><button class="nextbtn" id="oop-next">Next hand →</button></div>`;
   const cut=html.indexOf('</div>', html.indexOf('class="timeline"'))+6;   // verdict + time line
   oopVerdict=html.slice(0,cut); fb.innerHTML=html.slice(cut); fb.hidden=false;
@@ -2876,9 +2985,9 @@ document.addEventListener('keydown',e=>{
   if(/^[1-8]$/.test(k)) oopAnswer(+k-1);
   else if(oopDone && (k===' '||k==='Enter'||k==='n')){ e.preventDefault(); oopNew(); }
 });
-function oopLeave(){ clearInterval(oopClockInt); oopClockInt=null; document.body.classList.remove('handmode'); }
+function oopLeave(){ clearInterval(oopClockInt); oopClockInt=null; document.body.classList.remove('handmode','fullmode'); }
 function oopEnter(){
-  const m=settings.oopMode||'flop'; oopMode= m==='turn'?'stab':m; oopTurn= m==='turn'; oopWalk=settings.oopWalk||'speed'; oopSrc=settings.oopSrc||'mix';
+  const m=['outs','odds'].includes(settings.oopMode)?settings.oopMode:'full'; oopMode=m; oopTurn=false; oopWalk=settings.oopWalk==='quick'?'quick':'speed'; oopSrc=settings.oopSrc||'mix';
   oopSync(); oopHUD(); if(!oopStarted){ oopStarted=true; oopNew(); } else if(!oopDone) oopClockStart();
 }
 

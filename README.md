@@ -27,7 +27,6 @@ It also shows the full chart with your hand highlighted.
 - **Standard sizes:** every preflop spot uses the same live $1/$3 sizes (open $15, 3-bet $45, or $60 from the blinds, 4-bet about $110 to $145) so each chart has one price to be built for. See RANGES.md.
 - **Chart sets (Ranges tab):** the **Original (exploitative)** set is the PokerCoaching.com full preflop charts and is locked. Make your own named sets from it or from each other (a loose *Fish table*, a tight *Shark table*...). Each set stores only the charts you changed. Pick the set you are playing at the top of the Play tab; it is what gets graded. Rename, duplicate or delete sets, and paint charts by tap or drag, by typing a range like `99+, AJs+`, or by group, with Undo. Any hand you change is always graded as you set it.
 - **Pot odds drill (Postflop tab):** he bets; work out the equity you need, the equity you have, and whether to call. Turn draws (with implied odds), all-ins on the flop, and river bluff-catchers.
-- **Hand type drill (Postflop tab):** a flop and your two cards; name the type (can play for stacks, thick value, thin value, showdown value, combo draw, high-equity draw, low-equity draw, air). Each answer explains the rule behind it and lists all eight types with examples. Types you miss come up more often.
 - **Outs drill (Postflop tab):** a flop or turn and your cards; count the cards that make a flush, straight, trips (from a pair) or a full house (or quads), then the chance to hit. Pairing a card, two pair and overcards aren't outs. Every answer shows the out cards and the rule-of-4 math.
 - **Help tab:** a full rundown of every exercise, how to edit charts, and a glossary of terms.
 - **`chart-guide.html`:** a separate quick-reference page for the table (pick your seat and the action, see the chart and bet size). It opens on your active chart set.
@@ -38,24 +37,15 @@ See [RANGES.md](RANGES.md) for every chart written out and where the ranges come
 
 ## Postflop tab (out of position)
 
-Drills Hungry Horse's out-of-position flowcharts from "The 3 Questions That Make Poker Feel Easy (Even Out of Position)". You raised preflop and the button or cutoff called. There are three modes:
+Drills Hungry Horse's out-of-position flowcharts from "The 3 Questions That Make Poker Feel Easy (Even Out of Position)". You raised preflop and a player in position called. **Full hand** plays one hand from there to the turn:
 
-1. **Flop · your decision:**
-   - Will he stab if you check? (wet or dry, static or dynamic, player type)
-   - If not, is the SPR over 15?
-   - Then bet or check, depending on your hand.
-2. **Facing a stab:** you checked and he bet. Is the stab small (under half pot) or big? If small, is the board dynamic/wet or static/dry? Then check-raise, check-call or check-fold.
-3. **Turn after calling:**
-   - What size did he stab on the flop?
-   - Then lead, or check and respond to his barrel.
-   - The turn chart isn't shown in the video, so it's rebuilt from his walkthrough. The few cells he doesn't cover are labeled "trainer default".
+1. **Flop:** name your hand (and any draw with it), read the board, decide whether he will stab and whether the SPR is over 15, then bet or check.
+2. **What happens next follows from that:** he stabs (raise, call or fold, by his bet size), he calls your bet, or he checks back.
+3. **Turn:** name your hand again, recall the pot and his flop bet (they are no longer on screen), then bet or check, and respond if he bets again.
 
-Walkthrough options:
-- **Timed** (default): only the live-table questions (before he acts: wet or dry, static or dynamic, will he stab, SPR over 15, then your decision).
-- **Full**: adds static/dynamic and your hand type (can play for stacks, thick, thin, showdown value, combo draw, high- and low-equity draw, air).
-- **Quick**: the decision only.
+A wrong action is pointed out and the hand carries on down the right line. The turn after a flop call is rebuilt from the video's walkthrough. The turn after you bet the flop, or after he checks back, isn't charted in the video: those answers are marked "trainer default". **Hand and decisions only** (Options) skips the reads.
 
-A **decision timer** runs every hand, against a 30-second goal like a live 1/3 table. Each answer is timed, and the Stats tab tracks your average, last-10 and best times plus your accuracy per question. Hands can be his video examples (25 of them, all graded the way he plays them), new random hands, or a mix. A compact table shows every seat, both stacks, his player type, bets and the pot, with a who-did-what log, and it fits one phone screen with the answer buttons. After you answer you get your time, then a step-by-step path through his flowchart (each question, the right answer and why) and what every hand type does at your branch. The full flowchart is one tap away.
+A timer runs every hand, against a goal of 30 seconds a street. The Stats tab tracks speed and accuracy per question. Hands can be the video's examples (25 of them), new ones, or a mix.
 
 ## Saved progress
 
@@ -101,7 +91,7 @@ node tests/reset-saved.js "$PWD/index.html"    # Reset goes back to the imported
 node tests/tap-again.js "$PWD/index.html"    # tap the right answer again to continue (postflop)
 node tests/pot-odds.js "$PWD/index.html"  # pot odds drill, and nothing covers a card on either table
 node tests/logic-audit.js "$PWD/index.html"  # hand reading, decisions, and the mix of spots and answers
-node tests/hand-mode.js "$PWD/index.html"    # hand type drill
+node tests/full-hand.js "$PWD/index.html"    # full hands: order, thread, pot, balance
 node tests/outs-mode.js "$PWD/index.html" /tmp && node tests/outs-engine.js "$PWD/index.html"
 node tests/board-reading.js "$PWD/index.html"
 ```
