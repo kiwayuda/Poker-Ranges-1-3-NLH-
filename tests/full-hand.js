@@ -17,12 +17,16 @@ const r=await p.evaluate(()=>{const bad={},line={},ans={},len=[];const no=(k,x)=
   const by=Object.fromEntries(Q.map(q=>[q.key,q]));
   if(s.turnBoard){const f=s.line==='turn'?s.stabAmt:s.flopIn;if(s.pot2!==s.pot+2*f||by.tpot.ans!==s.pot2)no('pot adds up',id);if(new Set([...s.hole,...s.turnBoard]).size!==6)no('duplicate card',id);}
   if(!s.video){if(s.line==='bet'&&by.act.ans!=='bet')no('bet line',id);if(s.line!=='bet'&&by.act.ans!=='check')no('check line',id);if(s.line==='turn'&&by.sact.ans!=='xc')no('turn only after a call',id);if(s.line==='stab'&&by.sact.ans==='xc')no('a call must go to the turn',id);}
+  // every amount that goes into the turn pot is on screen before you are asked for it
+  const lab=(q,v)=>(q&&q.opts.find(x=>x.v===v)||{}).t||'';
+  if(by.act&&!/^Bet \$\d+$/.test(lab(by.act,'bet')))no('flop bet has no size',id); if(by.lead&&!/^Bet \$\d+$/.test(lab(by.lead,'lead')))no('turn bet has no size',id);
+  if(s.line==='bet'&&lab(by.act,'bet')!=='Bet $'+s.flopIn)no('button size is not the bet that goes in',id); if(by.sact&&lab(by.sact,'xc')!=='Call $'+s.stabAmt)no('call has no size',id);
   // play it and look at the screen at every step
   let k=0;while(!__dp.oopGet().done&&k++<16){const G=__dp.oopGet(),q=G.qs[G.idx],T=q.stage[0]==='t',log=document.getElementById('oop-log').textContent,cards=document.querySelectorAll('#oop-board .card').length,pot=document.querySelector('.mpot').textContent,all=document.getElementById('oop-card').textContent;
    if(cards!==(T?4:3))no('turn card shown early',id);if(q.stage==='f1'&&/bets \$/.test(log))no('his bet shown early',id);
    if(T&&/Pre/.test(log))no('earlier streets still on screen',id);if(q.hidePot&&/\d/.test(pot))no('pot given away',id);if(!q.hidePot&&!/\d/.test(pot))no('pot missing',id);
    if(q.key==='fsize'&&(new RegExp('\\$'+s.stabAmt+'\\b').test(log+pot)||/Small or big bet/.test(all)))no('flop bet given away',id);
-   const w=i%5===0?q.opts.find(x=>x.v!==q.ans).v:q.ans;if(q.final)ans[q.key+':'+q.ans]=(ans[q.key+':'+q.ans]||0)+1;click(w);}
+   const w=i%5===0?q.opts.find(x=>x.v!==q.ans).v:q.ans;if(q.final)ans[q.key+':'+q.ans]=(ans[q.key+':'+q.ans]||0)+1;click(w);if(q.final&&w!==q.ans&&!__dp.oopGet().done&&!/The play was/.test(document.getElementById('oop-qs').textContent))no('wrong move not corrected on screen',id);}
   const txt=document.getElementById('oop-card').textContent;if(!__dp.oopGet().done)no('finishes',id);if(/undefined|NaN/.test(txt))no('text',id);if(!/Pre.*Flop/.test((document.querySelector('.recap')||{}).textContent||''))no('recap at the end',id);
  }
  return {n,line,ans,avg:(len.reduce((a,c)=>a+c,0)/len.length).toFixed(1),max:Math.max(...len),slow:Math.round(slow),bad};});

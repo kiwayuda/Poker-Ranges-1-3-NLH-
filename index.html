@@ -290,7 +290,7 @@ nav.tabs a.guidelink{border-radius:9px;padding:7px 14px;color:var(--ice);font-fa
 .oq.cur{border-color:var(--ice)}.oq.ok{border-color:rgba(47,212,164,.45)}.oq.no{border-color:rgba(255,95,126,.5)}
 .oqq{font-weight:600;display:flex;gap:8px;align-items:baseline}.oqq .n{font-family:var(--mono);font-size:11px;color:var(--faint)}
 .oqstrip{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:13px;padding:0 2px 6px}.oqstrip .ok{color:var(--good)}.oqstrip .no{color:var(--bad)}
-.oqpre{font-size:14px;color:var(--ice)} .tag.street{margin:14px 0 8px} .recap{gap:6px}
+.oqpre{font-size:14px;color:var(--ice)} .tag.street{margin:14px 0 8px} .recap{gap:6px} .oqpre .was{color:var(--bad)}
 .oqres{font-size:13.5px;color:#c9cfee}.oq.ok .oqres b{color:var(--good)}.oq.no .oqres b{color:var(--bad)}
 .oqopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .oqopts.many{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -2657,13 +2657,13 @@ function oopFullQs(sp){
     if(!sp.stab.likely) add('f1',{key:'spr',q:'SPR over 15?',opts:[{v:true,t:'Yes'},{v:false,t:'No'}],ans:sp.sprHigh,why:oopSprWhy(sp)});
   }
   const leaf=sp.flopDec.leaf==='deep-check'&&c.cat==='cpfs'?'deep-check-cpfs':sp.flopDec.leaf;
-  if(!(sp.video&&sp.line!=='end'&&sp.flopDec.act!=='check')) add('f1',{key:'act',final:true,q:'You act first. Bet or check?',opts:[{v:'bet',t:'Bet'},{v:'check',t:'Check'}],ans:sp.flopDec.act,why:OOP_LEAF[leaf]});
+  if(!(sp.video&&sp.line!=='end'&&sp.flopDec.act!=='check')) add('f1',{key:'act',final:true,q:'You act first. Bet or check?',opts:[{v:'bet',t:'Bet $'+(sp.line==='bet'?sp.flopIn:oopFive(sp.pot*.6))},{v:'check',t:'Check'}],ans:sp.flopDec.act,why:OOP_LEAF[leaf]});
   if(sp.line==='end') return qs;
   // ---- facing his bet on the flop
   if(sp.line==='stab'||sp.line==='turn'){
     const pre=`You check. ${he} bets <b>$${sp.stabAmt}</b> into $${sp.pot}.`;
     if(all) add('f2',{key:'size',pre,q:'Small or big bet?',opts:[{v:'small',t:'Small (under ½ pot)'},{v:'big',t:'Big (over ½ pot)'}],ans:sp.size,why:`$${sp.stabAmt} into $${sp.pot} is ${oopPct(sp.stabFrac)} of the pot.`});
-    if(!(sp.video&&sp.line==='turn'&&sp.dec.act!=='xc')) add('f2',{key:'sact',final:true,pre,q:'Your move?',opts:[{v:'xr',t:'Raise'},{v:'xc',t:'Call'},{v:'xf',t:'Fold'}],ans:sp.dec.act,why:oopActWhy(OOP_LEAF[sp.dec.branch+'-'+sp.dec.act],sp.dec)});
+    if(!(sp.video&&sp.line==='turn'&&sp.dec.act!=='xc')) add('f2',{key:'sact',final:true,pre,q:'Your move?',opts:[{v:'xr',t:'Raise'},{v:'xc',t:'Call $'+sp.stabAmt},{v:'xf',t:'Fold'}],ans:sp.dec.act,why:oopActWhy(OOP_LEAF[sp.dec.branch+'-'+sp.dec.act],sp.dec)});
     if(sp.line==='stab') return qs;
   }
   // ---- turn: hand again, then what you should have been keeping track of, then the decision
@@ -2677,8 +2677,8 @@ function oopFullQs(sp){
   const lead=sp.line==='turn'?sp.turnLeadAct:sp.line==='bet'?oopAfterBet(T):oopAfterCheck(T);
   const lw=sp.line==='bet'?(lead==='lead'?OOP_LEAF['bet-again']:OOP_LEAF['bet-slow']):sp.line==='back'?OOP_LEAF[lead==='check'?'back-check':['cpfs','thick','thin'].includes(T.cat)?'back-value':'back-bluff']
     :lead==='lead'?OOP_LEAF['turn-lead']:sp.size==='big'?OOP_LEAF['turn-check-big']:T.cat==='combo'?OOP_LEAF['turn-check-combo']:OOP_LEAF['turn-check-small'];
-  add('t1',{key:'lead',final:true,q:'You act first. Bet or check?',opts:[{v:'lead',t:'Bet'},{v:'check',t:'Check'}],ans:lead,why:lw});
-  if(sp.line==='turn'&&lead==='check') add('t2',{key:'tact',final:true,pre:`You check. ${he} bets <b>$${sp.barrel}</b>.`,q:'Your move?',opts:[{v:'xr',t:'Raise'},{v:'xc',t:'Call'},{v:'xf',t:'Fold'}],ans:sp.turnFacing.act,why:oopActWhy(OOP_LEAF[`turn-${sp.size}-${sp.turnFacing.act}`],sp.turnFacing)+oopRiverNeed(sp)});
+  add('t1',{key:'lead',final:true,q:'You act first. Bet or check?',opts:[{v:'lead',t:'Bet $'+oopFive(sp.pot2*.6)},{v:'check',t:'Check'}],ans:lead,why:lw});
+  if(sp.line==='turn'&&lead==='check') add('t2',{key:'tact',final:true,pre:`You check. ${he} bets <b>$${sp.barrel}</b>.`,q:'Your move?',opts:[{v:'xr',t:'Raise'},{v:'xc',t:'Call $'+sp.barrel},{v:'xf',t:'Fold'}],ans:sp.turnFacing.act,why:oopActWhy(OOP_LEAF[`turn-${sp.size}-${sp.turnFacing.act}`],sp.turnFacing)+oopRiverNeed(sp)});
   return qs;
 }
 /* While you play, only the current street is written out: earlier bets are yours to remember. Everything shows once the hand is over. */
@@ -2924,6 +2924,7 @@ function oopAnswer(j){
   if(oopSpot.handDrill||oopSpot.full){ const st=oopStats(); st.cats=st.cats||{}; const ck=oopSpot.cls.cat; if(q.key==='hcat') st.cats[ck]=st.cats[ck]||[0,0], st.cats[ck][0]++, st.cats[ck][1]+=q.res.ok?1:0; }
   const ts=oopTimeStats(); ts.qt[q.key]=ts.qt[q.key]||[0,0]; ts.qt[q.key][0]++; ts.qt[q.key][1]+=q.time;
   oopIdx++;
+  const nx=oopQs[oopIdx]; if(oopSpot.full&&q.final&&!q.res.ok&&nx&&nx.pre) nx.pre=`<b class="was">The play was: ${q.opts.find(x=>x.v===q.ans).t}.</b> `+nx.pre;
   if(oopIdx>=oopQs.length){ oopDone=true; oopFinish(); }
   saveStats(); oopRenderQs(); if(oopDone) oopHUD();
 }
