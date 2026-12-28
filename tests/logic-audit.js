@@ -25,6 +25,16 @@ const HANDS=[
  ['4s 3s','3c Tc 4d Th','thin',null,'two small pair, counterfeited by the board pair'],
  ['7s 7h','Td 2h 2c 2s','sdv',null,'full house any ten beats'],
  ['5s 5d','Kh Kd 9s 9c','air',null,'pocket pair that no longer plays'],
+ // trips are a stack-off hand with any kicker
+ ['Qd Td','2h Qc Qs','cpfs',null,'trips, ten kicker (the reported hand)'],['9h 8h','9s 9d Kc','cpfs',null,'trips, eight kicker'],['7h 6h','7s 7d Ac','cpfs',null,'trips, six kicker'],['Kh 9h','9s 9d 4c 2d','cpfs',null,'trips on the turn'],
+ ['Qs Tc','Qd Qh 5d 2d','thick',null,'trips when a flush is possible'],
+ // boards that take value away
+ ['As Ad','Qd Qh 7c','thin',null,'aces when queens are paired'],['As Ad','7d 7h 3c','thick',null,'aces when sevens are paired'],
+ ['As Tc','Ah Js Td','thick',null,'top two with a straight already there'],['8s 7c','8h 7d 5s','cpfs',null,'top two on 8-7-5'],
+ ['Kd Jh','Ks Tc 9h','thick','le','top pair plus a gutshot keeps its value'],['As Kd','Kh Tc 9d','thick',null,'one straight possible is not enough to drop'],['Ad Tc','Ts 9h 8d','thin',null,'top pair on T-9-8'],['7h 7d','4s Ad Ac Ah','thin',null,'sevens full on A-A-A'],
+ // kickers: count the ones that beat you
+ ['Qh Jd','Qs 6h 2c','thick',null,'Q-J on a queen: only ace and king beat it'],['Jh Tc','Ts 6h 4c','thin',null,'J-T on a ten: three kickers beat it'],['Kh Td','Kc Qs 3d','thick',null,'K-T on K-Q-3: two kickers beat it'],
+ ['7h 7d','6s 3c 2d','thin',null,'small overpair'],['9h 9d','6s 3c 2d','thick',null,'nines as an overpair'],['Ah 5h','7h 5c 7s 7c','thin',null,'small full house on trips'],
  // draws that are not worth the name
  ['3s Kd','As 9s 6s',null,'le','one low spade on three spades'],
  ['Ks Jd','As 9s 6s',null,'he','the king of spades on three spades is the nut flush draw'],

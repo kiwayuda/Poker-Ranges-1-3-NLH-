@@ -2018,7 +2018,7 @@ function makeOOP(){
 
   /* ---------- your hand: the eight categories ---------- */
   const CATS={
-    cpfs:{name:'Can play for stacks',short:'CPFS',desc:'happy to get all the money in: sets, two pair, straights, flushes, strong trips'},
+    cpfs:{name:'Can play for stacks',short:'CPFS',desc:'happy to get all the money in: sets, two pair, straights, flushes, trips'},
     thick:{name:'Thick value',short:'Thick',desc:'strong but not stack-off: overpairs, top pair with a good kicker, big hands on scary boards'},
     thin:{name:'Thin value',short:'Thin',desc:'top pair with a weak kicker, second pair, a pocket pair under the top card'},
     sdv:{name:'Showdown value',short:'SDV',desc:'weak pairs and ace-high: can win at showdown but can\'t take heat'},
@@ -2034,7 +2034,13 @@ function makeOOP(){
     const maxSuit=Math.max(...sc), suit=sc.indexOf(maxSuit), pairs=[], trips=[];
     for(let r=12;r>=0;r--){ if(rc[r]===2) pairs.push(r); else if(rc[r]>=3) trips.push(r); }
     let fourStraight=false; if(board.length>=4) for(let r=0;r<13;r++) if(!(bm&(1<<r))&&straightHigh(bm|1<<r)>=0) fourStraight=true;
-    return {bm,suit,mono:maxSuit===3,four:maxSuit>=4,pairs,trips,fourStraight};
+    // a straight is already there for hands people really play: three broadway cards, or cards 7 and up that two different holdings complete
+    const rs=[...new Set(board.map(c=>c>>2))].sort((a,b)=>b-a); let connected=false;
+    for(let i=0;i<rs.length&&!connected;i++) for(let j=i+1;j<rs.length;j++) for(let k=j+1;k<rs.length;k++){
+      const t=1<<rs[i]|1<<rs[j]|1<<rs[k]; if(rs[i]-rs[k]>4||rs[k]<5) continue; let ways=0;
+      for(let hi=12;hi>=4;hi--){ const w=0x1f<<(hi-4); if((t&w)===t) ways++; }
+      if(rs[k]>=8||ways>=2) connected=true; }
+    return {bm,suit,connected,mono:maxSuit===3,four:maxSuit>=4,pairs,trips,fourStraight};
   }
   /* Draws, and whether they are worth the name. A lone low card of a suit that already has three on the board, or a straight draw
      when a flush is already possible, hits hands that are often second best: those are weak draws. */
@@ -2044,7 +2050,7 @@ function makeOOP(){
     const B=boardInfo(board), all=hole.concat(board); let fd=false, nut=false, weakFd=false;
     for(let s=0;s<4;s++){ const mine=hole.filter(c=>(c&3)===s); if(!mine.length||all.filter(c=>(c&3)===s).length!==4) continue;
       const hi=Math.max(...mine.map(c=>c>>2)), higher=[...Array(13).keys()].filter(r=>r>hi&&!board.some(c=>(c&3)===s&&(c>>2)===r)).length;
-      if(mine.length===2||higher<=1){ fd=true; nut=higher===0; } else weakFd=true; }
+      if(mine.length===2||higher<=2){ fd=true; nut=higher===0; } else weakFd=true; }
     let rm=0; all.forEach(c=>rm|=1<<(c>>2));
     const outs=[]; if(straightHigh(rm)<0) for(let r=0;r<13;r++){ if(rm&(1<<r)) continue; if(straightHigh(rm|1<<r)>=0 && straightHigh(B.bm|1<<r)<0) outs.push(r); }
     let oesd=outs.length>=2, gut=outs.length===1, weakSt=false;
@@ -2070,6 +2076,7 @@ function makeOOP(){
     const straightTxt=d.oesd?(d.dg?'a double gutshot':'an open-ended straight draw'):d.weakSt?'a straight draw on a board where a flush or full house is already possible':d.gut?'a gutshot':'';
     const dTxt=[d.fd?(d.nutFd?'the nut flush draw':'a flush draw'):d.weakFd?'a weak flush draw (bigger ones beat it)':'', straightTxt].filter(Boolean).join(' and ');
     const strong=(k,why)=>({cat:k,made:k,draw:null,why,draws:d});
+    const bigPair=bpair>=8;                               // a pair of tens or higher on the board: his calling hands are full of that card
     const danger=B.four?'four cards of one suit are out there':B.fourStraight?'one card makes a straight':B.mono?'a flush is already possible':'';
     // big made hands, but only as big as the board lets them be
     if(cat===8||cat===7) return strong('cpfs',`You have ${cat===8?'a straight flush':'quads'}: you're happy to get all the money in.`);
@@ -2077,7 +2084,8 @@ function makeOOP(){
       if(B.trips.length&&pocket){ const t=B.trips[0], other=ub.find(r=>r!==t);
         if(other!==undefined&&other>h1) return strong('sdv',`You have a full house, but three ${RPL[t]} are on the board and anyone with a ${RNAME[other]} has a bigger one.`);
         return h1>=9 ? strong('cpfs',`You have a big full house (${RPL[t]} full of ${RPL[h1]}): you're happy to get all the money in.`)
-                     : strong('thick',`You have a full house (${RPL[t]} full of ${RPL[h1]}), but the ${RPL[t]} are on the board, so every bigger pocket pair beats you.`); }
+                     : strong(ctx.afterBigStabBarrel?'sdv':'thin',`You have a full house (${RPL[t]} full of ${RPL[h1]}), but the ${RPL[t]} are on the board, so every bigger pocket pair and the last ${RNAME[t]} beat you.`); }
+      if(B.trips.length){ const x=[h1,h2].filter(h=>h!==B.trips[0]&&br.includes(h))[0]; if(x!==undefined&&x<9&&!hole.some(c=>(c>>2)===B.trips[0])) return strong(x>=6?'thick':'thin',`You have a full house (${RPL[B.trips[0]]} full of ${RPL[x]}), but the ${RPL[B.trips[0]]} are on the board, so every bigger pocket pair beats you.`); }
       if(B.pairs.length>1&&!hole.some(c=>(c>>2)===bpair)) return strong('thick',`You have a full house, but it's the smaller one: anyone with a ${RNAME[bpair]} beats you.`);
       return strong('cpfs','You have a full house: you\'re happy to get all the money in.');
     }
@@ -2091,12 +2099,14 @@ function makeOOP(){
     if(cat===4){
       let best=-1; for(let a=0;a<13;a++) for(let b=a;b<13;b++) best=Math.max(best,straightHigh(B.bm|1<<a|1<<b));
       if(B.four) return strong('thin','You have a straight, but four cards of one suit are on the board: any one card of that suit beats you.');
+      if(B.mono&&B.fourStraight) return strong('thin','You have a straight, but any one card can make one too and a flush is already possible.');
       if(B.mono) return strong('thick','You have a straight, but a flush is already possible: strong, not a stack-off hand.');
       if(B.fourStraight&&(v&15)<best) return strong('thick','You have a straight, but there are four to a straight on the board and a bigger one is possible.');
       return strong('cpfs','You have a straight: you\'re happy to get all the money in.');
     }
     if(pocket && br.includes(h1)){
-      if(B.four||B.fourStraight) return strong('thin',`You have a set of ${RPL[h1]}, but ${danger}. It wants to fill up cheaply, not play a huge pot.`);
+      if(B.fourStraight&&!B.four) return strong('thick',`You have a set of ${RPL[h1]}, but one card makes a straight: strong, not a stack-off hand until the board pairs.`);
+      if(B.four) return strong('thin',`You have a set of ${RPL[h1]}, but ${danger}. It wants to fill up cheaply, not play a huge pot.`);
       if(B.mono&&board.length>=4) return strong('thick',`You have a set of ${RPL[h1]}, but ${danger}: strong, not a stack-off hand until the board pairs.`);
       return strong('cpfs',`You have a set of ${RPL[h1]}: the classic can-play-for-stacks hand.`);
     }
@@ -2104,30 +2114,30 @@ function makeOOP(){
       const to=ctx.afterBigStabBarrel&&n===2?'sdv':LADDER[Math.min(2,LADDER.indexOf(k)+n)]; return strong(to,why.replace(/[.:][^.:]*\.$/,'')+`, but ${danger}, so it drops to ${CATS[to].name.toLowerCase()}.`); };
     const tripsRank=pocket?undefined:[h1,h2].find(h=>br.filter(x=>x===h).length===2);
     if(tripsRank!==undefined){ const k=tripsRank===h1?h2:h1;
-      return k>=11 ? adj('cpfs',`You have trips (${RPL[tripsRank]}) with ${k===12?'an ace':'a king'} kicker: strong enough to play for stacks.`)
-                   : adj('thick',`You have trips (${RPL[tripsRank]}) with a weaker kicker: strong, but a better kicker or a full house can beat you.`); }
+      return adj('cpfs',`You have trips (${RPL[tripsRank]}): only a full house or the same trips with a better kicker beats you, so you're happy to get it all in.`+(k>=11?'':` Your ${RNAME[k]} kicker matters only against another ${RNAME[tripsRank]}.`)); }
     let made=null, mwhy='', topPair=false;
     const paired=pocket?[]:[h1,h2].filter(h=>br.includes(h)).sort((a,b)=>b-a);
     const counterfeit=paired.length===2&&bpair>lo;      // 4-3 on T-4-3-T: the pair of tens on the board replaces your smaller pair
     if(paired.length===2&&!counterfeit)
-      return (hi===top) ? adj('cpfs',`You have two pair (${RPL[hi]} and ${RPL[lo]}), including top pair: happy to get it all in.`)
+      return (hi===top) ? (B.connected&&!B.mono&&!B.four&&!B.fourStraight ? strong('thick',`You have two pair (${RPL[hi]} and ${RPL[lo]}), including top pair, but a straight is already possible with cards people play: strong, not a stack-off hand.`) : adj('cpfs',`You have two pair (${RPL[hi]} and ${RPL[lo]}), including top pair: happy to get it all in.`))
                         : adj('thick',`You have two pair (${RPL[hi]} and ${RPL[lo]}) without top pair: strong, but sets and bigger two pair beat you.`);
     // one pair
     const low2=B.pairs.length>1?B.pairs[1]:-1;          // two pairs on the board: a smaller pair of yours doesn't play
     if(pocket){
       if(h1<low2) mwhy='';
-      else if(h1>top){ made='thick'; mwhy=`You have an overpair (${RPL[h1]}).`; }
+      else if(h1>top){ made=h1>=7?'thick':'thin'; mwhy=h1>=7?`You have an overpair (${RPL[h1]}).`:`You have a small overpair (${RPL[h1]}): ahead now, but bigger pairs beat it and most turn cards are over it.`; }
       else if(h1>second){ made='thin'; mwhy=`You have ${RPL[h1]}, a pocket pair under the top card (${RNAME[top]}).`; }
       else { made='sdv'; mwhy=`You have ${RPL[h1]}, a pocket pair below the second card on the board.`; }
     } else if(paired.length&&!B.trips.length){
-      const pr=paired[0], k=pr===h1?h2:h1, better=[...Array(13).keys()].filter(r=>r>k&&!br.includes(r)).length, good=k>=9||better<=1;
+      const pr=paired[0], k=pr===h1?h2:h1, better=[...Array(13).keys()].filter(r=>r>k&&!br.includes(r)).length, good=better<=2;
       const cf=counterfeit?` (the pair of ${RPL[bpair]} on the board wipes out your ${RPL[lo]})`:'';
       if(pr===top){ topPair=true; made= good&&!counterfeit?'thick':'thin'; mwhy=`You have top pair (${RPL[top]})${counterfeit?cf:` with ${good?'a good':'a weak'} kicker (${RCH[k]})`}.`; }
       else if(pr===second){ made='thin'; mwhy=`You have second pair (${RPL[second]})${cf}.`; }
       else { made='sdv'; mwhy=`You have a weak pair (${RPL[pr]}), below the top two cards${cf}.`; }
     }
     if(made==='thin'&&!topPair&&ctx.afterBigStabBarrel&&!['cpfs','thick'].includes(ctx.flopCat)){ made='sdv'; mwhy+=' After a big stab and a second barrel, it drops to showdown value.'; }
-    if(made&&made!=='sdv'&&danger&&!d.fd){ const to=B.four?dropCat(made,2):ctx.afterBigStabBarrel?dropCat(made,1):made==='thick'?'thin':made; if(to!==made){ made=to; mwhy=mwhy.replace(/\.$/,'')+`, but ${danger}, so it drops to ${CATS[to].name.toLowerCase()}.`; } }
+    if(made&&made!=='sdv'&&danger&&!d.fd){ const to=B.four?dropCat(made,2):ctx.afterBigStabBarrel?dropCat(made,B.fourStraight?2:1):made==='thick'?'thin':made; if(to!==made){ made=to; mwhy=mwhy.replace(/\.$/,'')+`, but ${danger}, so it drops to ${CATS[to].name.toLowerCase()}.`; } }
+    if(made==='thick'&&!danger&&((B.connected&&!draw)||bigPair)){ made='thin'; mwhy=mwhy.replace(/\.$/,'')+(bigPair?`, but the ${RPL[bpair]} on the board are cards he calls with a lot, so it drops to thin value.`:', but a straight is already possible with cards people play, so it drops to thin value.'); }
     const overs=!pocket&&lo>top&&!B.mono;              // two live overcards: about six more outs
     const ret=(k,why)=>({cat:k,made,draw,why,draws:d,overs,pair:pocket||paired.length>0});
     const both=()=>` You also have ${dTxt}, so it is both: <b>${CATS[made].name.toLowerCase()} plus a ${CATS[draw].name.toLowerCase()}</b>.`;
@@ -2428,9 +2438,9 @@ function oopMakeSpot(){
 
 /* ---------- Hand type drill: name the category of your hand on the flop ---------- */
 const OOP_CAT_GUIDE={
-  cpfs:{means:'A hand you are happy to put all your money in with.', rule:'Sets, straights, flushes, full houses, two pair that includes top pair, and trips with an ace or king kicker. The board can take it away: once a flush is already possible, straights, two pair and trips drop a level.', ex:'7-7 on 7-K-2 (set) · A-K on A-K-4 (top two pair) · 9-8 on 7-6-5 (straight)'},
-  thick:{means:'Strong, but not a hand to stack off with. You bet it for value.', rule:'Overpairs, top pair with a jack or better kicker, bottom two pair, and trips with a weak kicker. With three of one suit on the flop, an overpair or top pair without a big card of that suit drops to thin.', ex:'Q-Q on J-8-3 (overpair) · A-Q on Q-6-2 (top pair, ace kicker)'},
-  thin:{means:'Ahead of some of his hands, but not many. It wants a cheap showdown.', rule:'Top pair with a ten or worse kicker, second pair, and a pocket pair between the top two board cards.', ex:'K-T on K-6-2 (top pair, weak kicker) · 8-7 on J-8-3 (second pair) · T-T on Q-5-2'},
+  cpfs:{means:'A hand you are happy to put all your money in with.', rule:'Sets, straights, flushes, full houses, two pair that includes top pair, and trips with any kicker. The board can take it away: once a flush is already possible, straights, two pair and trips drop a level, and so does two pair on boards like K-J-T or 9-8-7.', ex:'7-7 on 7-K-2 (set) · A-K on A-K-4 (top two pair) · 9-8 on 7-6-5 (straight)'},
+  thick:{means:'Strong, but not a hand to stack off with. You bet it for value.', rule:'Overpairs of nines or better, bottom two pair, and top pair with a good kicker (at most two kickers beat it, so Q-J on a queen is good and J-T on a ten is not). It drops to thin when three of one suit are out without a big card of that suit, when a straight is already possible (K-J-T, 9-8-7) and you have no draw to go with the pair, or when tens or higher are paired on the board.', ex:'Q-Q on J-8-3 (overpair) · A-Q on Q-6-2 (top pair, ace kicker)'},
+  thin:{means:'Ahead of some of his hands, but not many. It wants a cheap showdown.', rule:'Top pair with a weak kicker (three or more kickers beat it), overpairs of eights or lower, second pair, and a pocket pair between the top two board cards.', ex:'K-T on K-6-2 (top pair, weak kicker) · 8-7 on J-8-3 (second pair) · T-T on Q-5-2'},
   sdv:{means:'Showdown value: it can win if checked down but can\'t take heat.', rule:'A weak pair (below the second board card), a pocket pair under both top cards, or ace-high with no pair and no draw.', ex:'5-4 on K-Q-4 (bottom pair) · 4-4 on K-Q-7 · A-9 on K-7-3 (ace-high)'},
   combo:{means:'A draw with so much equity it can play like a made hand.', rule:'A flush draw plus a straight draw (open-ended or gutshot): two draws at once. A pair does not make a combo draw.', ex:'J-T of hearts on 9-8-2 with two hearts · 8-7 of diamonds on T-6-5 with two diamonds'},
   he:{means:'A strong draw: roughly a one-in-three chance to improve by the river.', rule:'A flush draw, or an open-ended straight draw (four in a row with both ends open), without both at once. With a pair, the hand is both: name either, then the draw. A lone low card of a suit with three on the board does not count.', ex:'A-5 of clubs on K-9-2 with two clubs · J-T on Q-9-4 · 9-8 on J-T-3'},
@@ -2439,9 +2449,9 @@ const OOP_CAT_GUIDE={
 };
 
 const OOP_MIX={
-  'thick|thin':'The line between them is the kicker: top pair with a jack or better is thick value; with a ten or worse it is thin.',
+  'thick|thin':'The line is usually the kicker: thick if at most two kickers beat yours, thin if more do. Scary boards also turn thick into thin.',
   'thin|sdv':'Thin value is top pair (weak kicker), second pair, or a pocket pair between the top two cards. Anything lower is showdown value.',
-  'cpfs|thick':'Two pair with top pair, sets, trips with a big kicker and better are can-play-for-stacks. Overpairs, top pair and bottom two pair are thick: strong, but not stack-off hands.',
+  'cpfs|thick':'Two pair with top pair, sets, trips and better are can-play-for-stacks. Overpairs, top pair and bottom two pair are thick: strong, but not stack-off hands.',
   'combo|he':'A combo draw is two draws at once: a flush draw plus a straight draw. A single flush draw or open-ended draw, even with a weak pair, is a high-equity draw.',
   'he|le':'Open-ended means eight outs (two ends fill the straight) and a flush draw has nine. A gutshot has only four outs, so it is a low-equity draw.',
   'sdv|air':'Ace-high counts as showdown value, and so does any weak pair. Air is no pair, no ace and no draw.',

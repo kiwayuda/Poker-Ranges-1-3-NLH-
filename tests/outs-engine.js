@@ -34,7 +34,7 @@ const r=await p.evaluate(()=>{ const o=__dp.oop, T=(h,bd)=>o.outsOf(h.map(o.card
    flushPlusGutshotIsCombo:[C(['Jh','Th'],['Qh','8h','4s']),'combo'],
    weakPairPlusOpenEndedIsHighEquity:[C(['Ts','9s'],['Qd','Tc','Jd']),'he'],      // pair of tens is below the Q and J: not a combo draw
    weakPairPlusFlushDrawIsHighEquity:[C(['5s','4s'],['Ks','Qs','5h']),'he'],
-   topPairPlusFlushDrawStaysMade:[C(['Jh','Th'],['Td','6h','5h']),'thick']}
+   topPairPlusFlushDrawStaysMade:[C(['Jh','Th'],['Td','6h','5h']),'thin']}
  }; });
 const kinds=await p.evaluate(()=>{ const o=__dp.oop,K=(h,bd)=>o.outsOf(h.map(o.card),bd.map(o.card)).straightKind; return {
   openEnded:[K(['Jd','Td'],['Qc','9h','4s']),'open-ended'], wheelOpenEnded:[K(['5d','4c'],['3h','2s','Kd']),'open-ended'],
